@@ -1,0 +1,144 @@
+"use client"
+
+import { useState } from "react"
+import Image from "next/image"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import type { Product } from "@/lib/products"
+import { buildWhatsAppLink, formatPrice, productInquiryMessage } from "@/lib/whatsapp"
+
+export function ProductModal({
+  product,
+  onOpenChange,
+}: {
+  product: Product | null
+  onOpenChange: (open: boolean) => void
+}) {
+  return (
+    <Dialog open={!!product} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        {product && <ProductModalBody key={product.id} product={product} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ProductModalBody({ product }: { product: Product }) {
+  const [activeImage, setActiveImage] = useState(0)
+  const [size, setSize] = useState(product.sizes[0])
+  const [color, setColor] = useState(product.colors[0])
+
+  const whatsappHref = buildWhatsAppLink(
+    productInquiryMessage({
+      name: product.name,
+      price: product.price,
+      size,
+      color,
+    })
+  )
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{product.name}</DialogTitle>
+        <DialogDescription>{product.description}</DialogDescription>
+      </DialogHeader>
+
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg">
+        <Image
+          src={product.images[activeImage]}
+          alt={product.name}
+          fill
+          sizes="(min-width: 640px) 32rem, 100vw"
+          className="object-cover"
+        />
+      </div>
+
+      {product.images.length > 1 && (
+        <div className="flex gap-2">
+          {product.images.map((image, index) => (
+            <button
+              key={image}
+              type="button"
+              onClick={() => setActiveImage(index)}
+              className={`relative size-14 shrink-0 overflow-hidden rounded-md ring-1 ${
+                index === activeImage ? "ring-2 ring-primary" : "ring-foreground/10"
+              }`}
+            >
+              <Image src={image} alt="" fill sizes="56px" className="object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-baseline gap-2">
+        <span className="text-lg font-semibold">{formatPrice(product.price)}</span>
+        {product.compareAtPrice && (
+          <span className="text-sm text-muted-foreground line-through">
+            {formatPrice(product.compareAtPrice)}
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">{product.materials}</p>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">
+          Talla{" "}
+          <a href="#guia-tallas" className="text-xs font-normal text-muted-foreground underline">
+            ver guía de tallas
+          </a>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {product.sizes.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSize(s)}
+              className={`rounded-md border px-3 py-1 text-sm transition-colors ${
+                s === size
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input hover:bg-muted"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Color</p>
+        <div className="flex flex-wrap gap-2">
+          {product.colors.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              className={`rounded-md border px-3 py-1 text-sm transition-colors ${
+                c === color
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input hover:bg-muted"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Button
+        size="lg"
+        className="w-full bg-[#25D366] text-white hover:bg-[#1ebe5a]"
+        render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />}
+      >
+        Consultar por WhatsApp
+      </Button>
+    </>
+  )
+}
