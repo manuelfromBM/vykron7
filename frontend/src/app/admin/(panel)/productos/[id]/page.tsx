@@ -1,0 +1,49 @@
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import { notFound } from "next/navigation"
+import { DeleteButton } from "@/components/admin/delete-button"
+import { PageHeader, PageSkeleton } from "@/components/admin/page-header"
+import { deleteProduct, updateProduct } from "@/app/admin/actions"
+import { adminFetch } from "@/lib/admin/api"
+import { ApiError } from "@/lib/api/client"
+import type { Product } from "@/lib/types"
+import { ProductForm } from "../product-form"
+
+export const metadata: Metadata = { title: "Editar producto" }
+
+export default function EditProductPage({ params, searchParams }: PageProps<"/admin/productos/[id]">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <EditProduct params={params} searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function EditProduct({ params, searchParams }: PageProps<"/admin/productos/[id]">) {
+  const { id } = await params
+  const { creado } = await searchParams
+
+  let product: Product
+  try {
+    product = await adminFetch<Product>(`/products/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound()
+    throw error
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={product.name}
+        description={creado ? "Producto creado. Ya aparece en el catálogo." : `ID: ${product.id}`}
+        actions={
+          <DeleteButton
+            action={deleteProduct.bind(null, product.id)}
+            confirmMessage={`¿Eliminar «${product.name}»? Esta acción no se puede deshacer.`}
+          />
+        }
+      />
+      <ProductForm action={updateProduct.bind(null, product.id)} product={product} submitLabel="Guardar cambios" />
+    </>
+  )
+}

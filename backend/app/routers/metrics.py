@@ -1,0 +1,128 @@
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Order, Product, WhatsAppClick
+from app.schemas import (
+    CATEGORY_LABELS,
+    CategorySales,
+    DailyPoint,
+    Metrics,
+    MetricsTotals,
+    ProductClicks,
+    ProductSales,
+    WhatsAppClickCreate,
+)
+from app.security import require_admin
+from app.timeutils import local_midnight_utc, to_local_date, today_local
+
+router = APIRouter(tags=["métricas"])
+
+DbSession = Annotated[Session, Depends(get_db)]
+
+_TOP_LIMIT = 10
+
+
+@router.post("/events/whatsapp-click", status_code=status.HTTP_204_NO_CONTENT)
+def track_whatsapp_click(payload: WhatsAppClickCreate, db: DbSession) -> Response:
+    if payload.product_id is not None and db.get(Product, payload.product_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
+    db.add(WhatsAppClick(product_id=payload.product_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _totals(orders: list[Order], clicks: int) -> MetricsTotals:
+    revenue = sum(o.quantity * o.unit_price for o in orders)
+    return MetricsTotals(
+        revenue=revenue,
+        orders=len(orders),
+        units=sum(o.quantity for o in orders),
+        whatsapp_clicks=clicks,
+        average_order_value=round(revenue / len(orders)) if orders else 0,
+    )
+
+
+def _orders_between(db: Session, start: datetime, end: datetime) -> list[Order]:
+    return list(db.scalars(select(Order).where(Order.sold_at >= start, Order.sold_at < end)))
+
+
+def _clicks_between(db: Session, start: datetime, end: datetime) -> list[WhatsAppClick]:
+    stmt = select(WhatsAppClick).where(WhatsAppClick.created_at >= start, WhatsAppClick.created_at < end)
+    return list(db.scalars(stmt))
+
+
+@router.get("/metrics", dependencies=[Depends(require_admin)])
+def get_metrics(db: DbSession, days: Annotated[int, Query(ge=1, le=365)] = 30) -> Metrics:
+    today = today_local()
+    since = today - timedelta(days=days - 1)
+    start = local_midnight_utc(since)
+    end = local_midnight_utc(today + timedelta(days=1))
+    previous_start = local_midnight_utc(since - timedelta(days=days))
+
+    orders = _orders_between(db, start, end)
+    clicks = _clicks_between(db, start, end)
+    previous_orders = _orders_between(db, previous_start, start)
+    previous_clicks = db.scalar(
+        select(func.count())
+        .select_from(WhatsAppClick)
+        .where(WhatsAppClick.created_at >= previous_start, WhatsAppClick.created_at < start)
+    )
+
+    # Agrupar por día en Python: la zona horaria de la tienda no la resuelve igual cada motor SQL.
+    daily: dict[date, DailyPoint] = {
+        since + timedelta(days=i): DailyPoint(date=since + timedelta(days=i), revenue=0, units=0, clicks=0)
+        for i in range(days)
+    }
+    product_sales: dict[str | None, ProductSales] = {}
+    category_sales: dict[str, CategorySales] = {
+        category: CategorySales(category=category, label=label, units=0, revenue=0)
+        for category, label in CATEGORY_LABELS.items()
+    }
+    for order in orders:
+        amount = order.quantity * order.unit_price
+        point = daily[to_local_date(order.sold_at)]
+        point.revenue += amount
+        point.units += order.quantity
+
+        # Productos eliminados (product_id nulo) se agrupan por el nombre guardado en la venta.
+        key = order.product_id or f"deleted:{order.product_name}"
+        sales = product_sales.setdefault(
+            key, ProductSales(product_id=order.product_id, name=order.product_name, units=0, revenue=0)
+        )
+        sales.units += order.quantity
+        sales.revenue += amount
+
+        if order.category in category_sales:
+            category_sales[order.category].units += order.quantity
+            category_sales[order.category].revenue += amount
+
+    clicks_by_product: dict[str, int] = defaultdict(int)
+    for click in clicks:
+        daily[to_local_date(click.created_at)].clicks += 1
+        if click.product_id is not None:
+            clicks_by_product[click.product_id] += 1
+
+    name_rows = db.execute(select(Product.id, Product.name).where(Product.id.in_(clicks_by_product)))
+    names: dict[str, str] = {product_id: name for product_id, name in name_rows}
+    units_by_product = {s.product_id: s.units for s in product_sales.values() if s.product_id}
+    top_clicked = [
+        ProductClicks(product_id=pid, name=names.get(pid, pid), clicks=count, units=units_by_product.get(pid, 0))
+        for pid, count in clicks_by_product.items()
+    ]
+
+    return Metrics(
+        days=days,
+        since=since,
+        totals=_totals(orders, len(clicks)),
+        previous_totals=_totals(previous_orders, previous_clicks or 0),
+        daily=list(daily.values()),
+        top_products=sorted(product_sales.values(), key=lambda s: (-s.units, -s.revenue))[:_TOP_LIMIT],
+        top_clicked=sorted(top_clicked, key=lambda c: -c.clicks)[:_TOP_LIMIT],
+        by_category=sorted(category_sales.values(), key=lambda c: -c.revenue),
+    )

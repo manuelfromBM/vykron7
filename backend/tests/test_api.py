@@ -1,0 +1,130 @@
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+NEW_PRODUCT: dict[str, Any] = {
+    "id": "polera-test",
+    "name": "Polerón Test",
+    "category": "camisetas",
+    "price": 18990,
+    "compareAtPrice": 21990,
+    "tags": ["Nuevo"],
+    "sizes": ["M"],
+    "colors": ["Negro"],
+    "images": ["https://picsum.photos/seed/test/640/800"],
+    "description": "Prueba",
+    "materials": "Algodón",
+}
+
+
+def test_seed_and_list(client: TestClient) -> None:
+    res = client.get("/api/products")
+    assert res.status_code == 200
+    assert len(res.json()) == 16
+    assert res.json()[0]["id"] == "pantalon-cargo-verde"
+
+
+def test_camel_case_response(client: TestClient) -> None:
+    product = client.get("/api/products/pantalon-parachute-gris").json()
+    assert product["compareAtPrice"] == 27990
+    assert "compare_at_price" not in product
+
+
+def test_filters(client: TestClient) -> None:
+    gorras = client.get("/api/products", params={"category": "gorras"}).json()
+    assert {p["category"] for p in gorras} == {"gorras"}
+
+    xs = client.get("/api/products", params={"size": "XS"}).json()
+    assert xs and all("XS" in p["sizes"] for p in xs)
+
+    cheap = client.get("/api/products", params={"maxPrice": 15000}).json()
+    assert cheap and all(p["price"] <= 15000 for p in cheap)
+
+
+def test_categories(client: TestClient) -> None:
+    cats = client.get("/api/categories").json()
+    assert [c["id"] for c in cats] == ["pantalones", "chaquetas", "gorras", "camisetas"]
+    assert all(c["productCount"] == 4 for c in cats)
+
+
+def test_not_found(client: TestClient) -> None:
+    assert client.get("/api/products/no-existe").status_code == 404
+
+
+def test_writes_require_auth(client: TestClient) -> None:
+    assert client.post("/api/products", json=NEW_PRODUCT).status_code == 401
+    assert client.put("/api/site", json={}).status_code == 401
+    assert client.post("/api/testimonials", json={}).status_code == 401
+    assert client.delete("/api/faqs/1").status_code == 401
+    assert client.get("/api/newsletter/subscribers").status_code == 401
+
+
+def test_product_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.post("/api/products", json=NEW_PRODUCT, headers=admin_headers).status_code == 201
+    assert client.post("/api/products", json=NEW_PRODUCT, headers=admin_headers).status_code == 409
+
+    res = client.patch("/api/products/polera-test", json={"price": 15990}, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["price"] == 15990
+    assert res.json()["compareAtPrice"] == 21990
+
+    res = client.patch("/api/products/polera-test", json={"compareAtPrice": None}, headers=admin_headers)
+    assert res.json()["compareAtPrice"] is None
+
+    assert client.delete("/api/products/polera-test", headers=admin_headers).status_code == 204
+    assert client.get("/api/products/polera-test").status_code == 404
+
+
+def test_invalid_product_rejected(client: TestClient, admin_headers: dict[str, str]) -> None:
+    bad = {**NEW_PRODUCT, "category": "zapatos"}
+    assert client.post("/api/products", json=bad, headers=admin_headers).status_code == 422
+
+
+def test_site_settings(client: TestClient, admin_headers: dict[str, str]) -> None:
+    site = client.get("/api/site").json()
+    assert site["brandName"] == "Vykron7"
+
+    updated = {**site, "brandName": "Vykron8", "whatsappNumber": "56987654321"}
+    res = client.put("/api/site", json=updated, headers=admin_headers)
+    assert res.status_code == 200
+    assert client.get("/api/site").json()["brandName"] == "Vykron8"
+
+    bad = {**site, "whatsappNumber": "+56 9 1234"}
+    assert client.put("/api/site", json=bad, headers=admin_headers).status_code == 422
+
+
+def test_testimonials_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert len(client.get("/api/testimonials").json()) == 3
+    new = {"name": "Ana", "text": "Buenísimo", "avatar": "https://picsum.photos/seed/ana/120/120"}
+    created = client.post("/api/testimonials", json=new, headers=admin_headers).json()
+    assert client.get("/api/testimonials").json()[-1]["id"] == created["id"]
+
+    res = client.patch(f"/api/testimonials/{created['id']}", json={"position": -1}, headers=admin_headers)
+    assert client.get("/api/testimonials").json()[0]["id"] == created["id"]
+
+    res = client.patch(f"/api/testimonials/{created['id']}", json={"text": "Excelente"}, headers=admin_headers)
+    assert res.json()["text"] == "Excelente"
+    assert client.delete(f"/api/testimonials/{created['id']}", headers=admin_headers).status_code == 204
+    assert len(client.get("/api/testimonials").json()) == 3
+
+
+def test_faqs_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
+    faqs = client.get("/api/faqs").json()
+    assert len(faqs) == 5
+    first = faqs[0]["id"]
+    res = client.patch(f"/api/faqs/{first}", json={"answer": "Nueva respuesta"}, headers=admin_headers)
+    assert res.json()["answer"] == "Nueva respuesta"
+    created = client.post("/api/faqs", json={"question": "¿Hola?", "answer": "Sí"}, headers=admin_headers)
+    assert created.status_code == 201
+    assert client.delete(f"/api/faqs/{first}", headers=admin_headers).status_code == 204
+    assert client.get("/api/faqs").json()[-1]["question"] == "¿Hola?"
+
+
+def test_newsletter(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.post("/api/newsletter/subscribe", json={"email": "Hola@Correo.cl"}).status_code == 201
+    assert client.post("/api/newsletter/subscribe", json={"email": "hola@correo.cl"}).status_code == 200
+    assert client.post("/api/newsletter/subscribe", json={"email": "no-es-correo"}).status_code == 422
+
+    subs = client.get("/api/newsletter/subscribers", headers=admin_headers).json()
+    assert [s["email"] for s in subs] == ["hola@correo.cl"]
+    assert client.delete(f"/api/newsletter/subscribers/{subs[0]['id']}", headers=admin_headers).status_code == 204

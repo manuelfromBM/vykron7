@@ -1,0 +1,240 @@
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic.alias_generators import to_camel
+
+# Mismos valores que ProductCategory / ProductTag en frontend/src/lib/types.ts
+ProductCategory = Literal["pantalones", "chaquetas", "gorras", "camisetas"]
+ProductTag = Literal["Nuevo", "Últimas unidades", "Oferta"]
+
+CATEGORY_LABELS: dict[ProductCategory, str] = {
+    "pantalones": "Pantalones",
+    "chaquetas": "Chaquetas",
+    "gorras": "Gorras",
+    "camisetas": "Camisetas",
+}
+
+
+class CamelModel(BaseModel):
+    """Serializa en camelCase para calzar con los tipos del frontend."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+
+# --- Productos ---------------------------------------------------------------
+
+
+class ProductBase(CamelModel):
+    name: str = Field(min_length=1, max_length=200)
+    category: ProductCategory
+    price: int = Field(ge=0)
+    compare_at_price: int | None = Field(default=None, ge=0)
+    tags: list[ProductTag] = []
+    sizes: list[str] = Field(min_length=1)
+    colors: list[str] = Field(min_length=1)
+    images: list[str] = Field(min_length=1)
+    description: str
+    materials: str
+
+
+class ProductCreate(ProductBase):
+    id: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
+
+
+class ProductUpdate(CamelModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    category: ProductCategory | None = None
+    price: int | None = Field(default=None, ge=0)
+    compare_at_price: int | None = Field(default=None, ge=0)
+    tags: list[ProductTag] | None = None
+    sizes: list[str] | None = Field(default=None, min_length=1)
+    colors: list[str] | None = Field(default=None, min_length=1)
+    images: list[str] | None = Field(default=None, min_length=1)
+    description: str | None = None
+    materials: str | None = None
+
+
+class ProductRead(ProductBase):
+    id: str
+
+
+class Category(CamelModel):
+    id: ProductCategory
+    label: str
+    product_count: int
+
+
+# --- Newsletter --------------------------------------------------------------
+
+
+class NewsletterSubscribe(CamelModel):
+    email: EmailStr
+
+
+class NewsletterSubscriberRead(CamelModel):
+    id: int
+    email: EmailStr
+    created_at: datetime
+
+
+class OkResponse(CamelModel):
+    ok: bool = True
+
+
+# --- Auth --------------------------------------------------------------------
+
+
+class LoginRequest(CamelModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+class TokenResponse(CamelModel):
+    access_token: str
+    expires_at: datetime
+
+
+# --- Configuración del sitio -------------------------------------------------
+
+
+class SiteSettingsData(CamelModel):
+    brand_name: str = Field(min_length=1, max_length=100)
+    tagline: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1)
+    whatsapp_number: str = Field(pattern=r"^\d{8,15}$")
+    instagram_url: HttpUrl
+    facebook_url: HttpUrl
+    tiktok_url: HttpUrl
+    email: EmailStr
+    attention_hours: str = Field(max_length=200)
+    location: str = Field(max_length=200)
+    welcome_discount: str = Field(max_length=100)
+
+
+# --- Testimonios -------------------------------------------------------------
+
+
+class TestimonialCreate(CamelModel):
+    name: str = Field(min_length=1, max_length=100)
+    text: str = Field(min_length=1)
+    avatar: str = Field(min_length=1, max_length=500)
+    # None = al final de la lista.
+    position: int | None = None
+
+
+class TestimonialUpdate(CamelModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    text: str | None = Field(default=None, min_length=1)
+    avatar: str | None = Field(default=None, min_length=1, max_length=500)
+    position: int | None = None
+
+
+class TestimonialRead(TestimonialCreate):
+    id: int
+    position: int
+
+
+# --- Preguntas frecuentes ----------------------------------------------------
+
+
+class FaqCreate(CamelModel):
+    question: str = Field(min_length=1, max_length=300)
+    answer: str = Field(min_length=1)
+    # None = al final de la lista.
+    position: int | None = None
+
+
+class FaqUpdate(CamelModel):
+    question: str | None = Field(default=None, min_length=1, max_length=300)
+    answer: str | None = Field(default=None, min_length=1)
+    position: int | None = None
+
+
+class FaqRead(FaqCreate):
+    id: int
+    position: int
+
+
+# --- Pedidos -----------------------------------------------------------------
+
+
+class OrderCreate(CamelModel):
+    product_id: str = Field(min_length=1, max_length=100)
+    size: str = Field(default="", max_length=50)
+    color: str = Field(default="", max_length=50)
+    quantity: int = Field(default=1, ge=1, le=1000)
+    # None = precio actual del producto.
+    unit_price: int | None = Field(default=None, ge=0)
+    customer_name: str = Field(default="", max_length=100)
+    note: str = ""
+    # Día de la venta en la zona de la tienda. None u hoy = ahora mismo.
+    sold_on: date | None = None
+
+
+class OrderRead(CamelModel):
+    id: int
+    product_id: str | None
+    product_name: str
+    category: str
+    size: str
+    color: str
+    quantity: int
+    unit_price: int
+    customer_name: str
+    note: str
+    sold_at: datetime
+
+
+# --- Eventos y métricas ------------------------------------------------------
+
+
+class WhatsAppClickCreate(CamelModel):
+    # None = botón flotante general, sin producto.
+    product_id: str | None = Field(default=None, max_length=100)
+
+
+class MetricsTotals(CamelModel):
+    revenue: int
+    orders: int
+    units: int
+    whatsapp_clicks: int
+    average_order_value: int
+
+
+class DailyPoint(CamelModel):
+    date: date
+    revenue: int
+    units: int
+    clicks: int
+
+
+class ProductSales(CamelModel):
+    product_id: str | None
+    name: str
+    units: int
+    revenue: int
+
+
+class ProductClicks(CamelModel):
+    product_id: str
+    name: str
+    clicks: int
+    units: int
+
+
+class CategorySales(CamelModel):
+    category: str
+    label: str
+    units: int
+    revenue: int
+
+
+class Metrics(CamelModel):
+    days: int
+    since: date
+    totals: MetricsTotals
+    previous_totals: MetricsTotals
+    daily: list[DailyPoint]
+    top_products: list[ProductSales]
+    top_clicked: list[ProductClicks]
+    by_category: list[CategorySales]

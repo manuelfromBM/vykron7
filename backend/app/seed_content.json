@@ -1,0 +1,54 @@
+{
+  "site": {
+    "brandName": "Vykron7",
+    "tagline": "Ropa urbana con envío a todo Chile",
+    "description": "Catálogo de ropa urbana para comprar directo por WhatsApp. Sin pasarela de pago: elige, consulta y te confirmamos stock al instante.",
+    "whatsappNumber": "56912345678",
+    "instagramUrl": "https://instagram.com/manolo.dresmo",
+    "facebookUrl": "https://facebook.com/manolo.dresmo",
+    "tiktokUrl": "https://tiktok.com/@manolo.dresmo",
+    "email": "contacto@manolodresmo.cl",
+    "attentionHours": "Lunes a sábado, 10:00 - 19:00 hrs",
+    "location": "Santiago, Chile · Despachos a todo el país",
+    "welcomeDiscount": "10% de descuento"
+  },
+  "testimonials": [
+    {
+      "name": "Camila R.",
+      "text": "Pedí por WhatsApp y me confirmaron todo en minutos. La parka llegó tal cual la foto, excelente calidad.",
+      "avatar": "https://picsum.photos/seed/testimonio-camila/120/120"
+    },
+    {
+      "name": "Matías S.",
+      "text": "Muy buena atención, me ayudaron a elegir la talla y el pedido llegó rapidísimo a mi casa.",
+      "avatar": "https://picsum.photos/seed/testimonio-matias/120/120"
+    },
+    {
+      "name": "Fernanda T.",
+      "text": "Compro seguido acá, la ropa es de buena calidad y el proceso por WhatsApp es súper fácil.",
+      "avatar": "https://picsum.photos/seed/testimonio-fernanda/120/120"
+    }
+  ],
+  "faqs": [
+    {
+      "question": "¿Cómo compro si no hay pago en línea?",
+      "answer": "Eliges tu producto, nos escribes por WhatsApp con el pedido ya armado, confirmamos stock y coordinamos el pago por transferencia o efectivo antes de despachar."
+    },
+    {
+      "question": "¿Cuánto demora el despacho?",
+      "answer": "Entre 2 y 5 días hábiles a todo Chile vía courier. También puedes retirar gratis en tienda en Santiago."
+    },
+    {
+      "question": "¿Puedo cambiar una prenda si no me queda?",
+      "answer": "Sí, tienes 7 días desde que la recibes para solicitar un cambio, siempre que esté sin uso y con etiqueta original. Escríbenos por WhatsApp para coordinarlo."
+    },
+    {
+      "question": "¿Cómo sé cuál es mi talla?",
+      "answer": "Revisa nuestra guía de tallas con medidas de pecho, cintura y cadera. Si tienes dudas, te ayudamos a elegir por WhatsApp."
+    },
+    {
+      "question": "¿Hacen envíos a regiones?",
+      "answer": "Sí, despachamos a todo Chile. El costo y plazo exacto se confirma por WhatsApp según tu comuna."
+    }
+  ]
+}

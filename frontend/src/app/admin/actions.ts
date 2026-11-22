@@ -1,0 +1,264 @@
+"use server"
+
+import { refresh, updateTag } from "next/cache"
+import { redirect } from "next/navigation"
+import { adminFetch, LOGIN_PATH } from "@/lib/admin/api"
+import { list, optionalInt, slugify, text } from "@/lib/admin/form-data"
+import type { FormState } from "@/lib/admin/form-state"
+import { createSession, deleteSession } from "@/lib/admin/session"
+import { ApiError, apiFetch } from "@/lib/api/client"
+import { CACHE_TAGS } from "@/lib/api/public"
+import {
+  PRODUCT_CATEGORIES,
+  PRODUCT_TAGS,
+  type FaqInput,
+  type OrderInput,
+  type ProductCategory,
+  type ProductInput,
+  type ProductTag,
+  type SiteSettings,
+  type TestimonialInput,
+  type TokenResponse,
+} from "@/lib/types"
+
+function errorState(error: unknown): FormState {
+  // Solo se capturan errores de la API: redirect() también lanza y debe propagarse.
+  if (error instanceof ApiError) return { status: "error", message: error.message }
+  throw error
+}
+
+// --- Sesión ------------------------------------------------------------------
+
+/** Solo rutas internas del panel o del dashboard, para no abrir un redirect a otro sitio. */
+function safeNextPath(value: string): string {
+  return /^\/(admin|dashboard)(\/[\w\-/]*)?$/.test(value) && !value.startsWith(LOGIN_PATH) ? value : "/admin"
+}
+
+export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const password = text(formData, "password")
+  if (!password) return { status: "error", message: "Ingresa la contraseña." }
+
+  try {
+    const { accessToken, expiresAt } = await apiFetch<TokenResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    })
+    await createSession(accessToken, new Date(expiresAt))
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return { status: "error", message: "Contraseña incorrecta." }
+    }
+    return errorState(error)
+  }
+  redirect(safeNextPath(text(formData, "next")))
+}
+
+export async function logout(): Promise<void> {
+  await deleteSession()
+  redirect(LOGIN_PATH)
+}
+
+// --- Configuración del sitio -------------------------------------------------
+
+export async function saveSiteSettings(_prev: FormState, formData: FormData): Promise<FormState> {
+  const payload: SiteSettings = {
+    brandName: text(formData, "brandName"),
+    tagline: text(formData, "tagline"),
+    description: text(formData, "description"),
+    whatsappNumber: text(formData, "whatsappNumber").replace(/\D/g, ""),
+    instagramUrl: text(formData, "instagramUrl"),
+    facebookUrl: text(formData, "facebookUrl"),
+    tiktokUrl: text(formData, "tiktokUrl"),
+    email: text(formData, "email"),
+    attentionHours: text(formData, "attentionHours"),
+    location: text(formData, "location"),
+    welcomeDiscount: text(formData, "welcomeDiscount"),
+  }
+  try {
+    await adminFetch<SiteSettings>("/site", { method: "PUT", body: JSON.stringify(payload) })
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.site)
+  return { status: "success", message: "Datos del sitio guardados." }
+}
+
+// --- Productos ---------------------------------------------------------------
+
+function isCategory(value: string): value is ProductCategory {
+  return (PRODUCT_CATEGORIES as readonly string[]).includes(value)
+}
+
+function isTag(value: string): value is ProductTag {
+  return (PRODUCT_TAGS as readonly string[]).includes(value)
+}
+
+function parseProduct(formData: FormData): ProductInput | string {
+  const category = text(formData, "category")
+  if (!isCategory(category)) return "Elige una categoría válida."
+
+  const price = optionalInt(formData, "price")
+  if (price === null || Number.isNaN(price)) return "El precio debe ser un número entero."
+  const compareAtPrice = optionalInt(formData, "compareAtPrice")
+  if (Number.isNaN(compareAtPrice)) return "El precio anterior debe ser un número entero."
+
+  return {
+    name: text(formData, "name"),
+    category,
+    price,
+    compareAtPrice,
+    tags: formData.getAll("tags").filter((tag): tag is ProductTag => typeof tag === "string" && isTag(tag)),
+    sizes: list(formData, "sizes"),
+    colors: list(formData, "colors"),
+    images: list(formData, "images"),
+    description: text(formData, "description"),
+    materials: text(formData, "materials"),
+  }
+}
+
+export async function createProduct(_prev: FormState, formData: FormData): Promise<FormState> {
+  const product = parseProduct(formData)
+  if (typeof product === "string") return { status: "error", message: product }
+
+  const id = slugify(text(formData, "id") || product.name)
+  try {
+    await adminFetch("/products", { method: "POST", body: JSON.stringify({ ...product, id }) })
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.products)
+  redirect(`/admin/productos/${id}?creado=1`)
+}
+
+export async function updateProduct(
+  productId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const product = parseProduct(formData)
+  if (typeof product === "string") return { status: "error", message: product }
+
+  try {
+    await adminFetch(`/products/${encodeURIComponent(productId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(product),
+    })
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.products)
+  return { status: "success", message: "Producto guardado." }
+}
+
+export async function deleteProduct(productId: string): Promise<void> {
+  await adminFetch(`/products/${encodeURIComponent(productId)}`, { method: "DELETE" })
+  updateTag(CACHE_TAGS.products)
+  redirect("/admin/productos")
+}
+
+// --- Testimonios -------------------------------------------------------------
+
+function parseTestimonial(formData: FormData): TestimonialInput {
+  return {
+    name: text(formData, "name"),
+    text: text(formData, "text"),
+    avatar: text(formData, "avatar"),
+    position: optionalInt(formData, "position"),
+  }
+}
+
+export async function saveTestimonial(
+  testimonialId: number | null,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const payload = parseTestimonial(formData)
+  if (Number.isNaN(payload.position)) return { status: "error", message: "El orden debe ser un número." }
+  try {
+    await adminFetch(testimonialId === null ? "/testimonials" : `/testimonials/${testimonialId}`, {
+      method: testimonialId === null ? "POST" : "PATCH",
+      body: JSON.stringify(payload),
+    })
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.testimonials)
+  return { status: "success", message: testimonialId === null ? "Testimonio agregado." : "Testimonio guardado." }
+}
+
+export async function deleteTestimonial(testimonialId: number): Promise<void> {
+  await adminFetch(`/testimonials/${testimonialId}`, { method: "DELETE" })
+  updateTag(CACHE_TAGS.testimonials)
+}
+
+// --- Preguntas frecuentes ----------------------------------------------------
+
+function parseFaq(formData: FormData): FaqInput {
+  return {
+    question: text(formData, "question"),
+    answer: text(formData, "answer"),
+    position: optionalInt(formData, "position"),
+  }
+}
+
+export async function saveFaq(faqId: number | null, _prev: FormState, formData: FormData): Promise<FormState> {
+  const payload = parseFaq(formData)
+  if (Number.isNaN(payload.position)) return { status: "error", message: "El orden debe ser un número." }
+  try {
+    await adminFetch(faqId === null ? "/faqs" : `/faqs/${faqId}`, {
+      method: faqId === null ? "POST" : "PATCH",
+      body: JSON.stringify(payload),
+    })
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.faqs)
+  return { status: "success", message: faqId === null ? "Pregunta agregada." : "Pregunta guardada." }
+}
+
+export async function deleteFaq(faqId: number): Promise<void> {
+  await adminFetch(`/faqs/${faqId}`, { method: "DELETE" })
+  updateTag(CACHE_TAGS.faqs)
+}
+
+// --- Newsletter --------------------------------------------------------------
+
+export async function deleteSubscriber(subscriberId: number): Promise<void> {
+  await adminFetch(`/newsletter/subscribers/${subscriberId}`, { method: "DELETE" })
+  // La lista del admin no está cacheada; basta con volver a renderizar la ruta.
+  refresh()
+}
+
+// --- Pedidos -----------------------------------------------------------------
+
+export async function createOrder(_prev: FormState, formData: FormData): Promise<FormState> {
+  const productId = text(formData, "productId")
+  if (!productId) return { status: "error", message: "Elige un producto." }
+  const quantity = optionalInt(formData, "quantity") ?? 1
+  if (Number.isNaN(quantity) || quantity < 1) return { status: "error", message: "La cantidad debe ser 1 o más." }
+  const unitPrice = optionalInt(formData, "unitPrice")
+  if (Number.isNaN(unitPrice)) return { status: "error", message: "El precio debe ser un número entero." }
+
+  const payload: OrderInput = {
+    productId,
+    size: text(formData, "size"),
+    color: text(formData, "color"),
+    quantity,
+    unitPrice,
+    customerName: text(formData, "customerName"),
+    note: text(formData, "note"),
+    soldOn: text(formData, "soldOn") || null,
+  }
+  try {
+    await adminFetch("/orders", { method: "POST", body: JSON.stringify(payload) })
+  } catch (error) {
+    return errorState(error)
+  }
+  refresh()
+  return { status: "success", message: "Venta registrada." }
+}
+
+export async function deleteOrder(orderId: number): Promise<void> {
+  await adminFetch(`/orders/${orderId}`, { method: "DELETE" })
+  refresh()
+}

@@ -1,0 +1,155 @@
+import { Suspense } from "react"
+import Link from "next/link"
+import { PageSkeleton } from "@/components/admin/page-header"
+import { DailyChart } from "@/components/dashboard/daily-chart"
+import { formatInteger, formatPrice, pluralize } from "@/components/dashboard/format"
+import { Ranking } from "@/components/dashboard/ranking"
+import { StatTile } from "@/components/dashboard/stat-tile"
+import { adminFetch } from "@/lib/admin/api"
+import type { Metrics } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+const PERIODS = [7, 30, 90] as const
+const DEFAULT_PERIOD = 30
+
+function parsePeriod(value: string | string[] | undefined): number {
+  const days = Number(value)
+  return (PERIODS as readonly number[]).includes(days) ? days : DEFAULT_PERIOD
+}
+
+export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Dashboard searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "searchParams">) {
+  const days = parsePeriod((await searchParams).dias)
+  const metrics = await adminFetch<Metrics>(`/metrics?days=${days}`)
+  const { totals, previousTotals } = metrics
+  const conversion = (t: Metrics["totals"]) => (t.whatsappClicks ? Math.round((t.orders / t.whatsappClicks) * 100) : 0)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Resumen de ventas</h1>
+          <p className="text-sm text-muted-foreground">
+            Ventas registradas en el admin y consultas por WhatsApp de los últimos {days} días.
+          </p>
+        </div>
+        <nav aria-label="Periodo" className="flex rounded-lg bg-muted p-1 text-sm">
+          {PERIODS.map((period) => (
+            <Link
+              key={period}
+              href={`/dashboard?dias=${period}`}
+              aria-current={period === days ? "page" : undefined}
+              className={cn(
+                "rounded-md px-3 py-1 text-muted-foreground transition-colors hover:text-foreground",
+                period === days && "bg-background font-medium text-foreground shadow-sm"
+              )}
+            >
+              {period} días
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {totals.orders === 0 && (
+        <p className="rounded-xl bg-accent px-4 py-3 text-sm text-accent-foreground">
+          Aún no hay ventas en este periodo. Regístralas en{" "}
+          <Link href="/admin/pedidos" className="font-medium underline">
+            Admin → Pedidos
+          </Link>{" "}
+          a medida que las cierres por WhatsApp.
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatTile hero label="Ingresos" value={formatPrice(totals.revenue)} current={totals.revenue} previous={previousTotals.revenue} />
+        <StatTile label="Pedidos" value={formatInteger(totals.orders)} current={totals.orders} previous={previousTotals.orders} />
+        <StatTile label="Unidades vendidas" value={formatInteger(totals.units)} current={totals.units} previous={previousTotals.units} />
+        <StatTile
+          label="Ticket promedio"
+          value={formatPrice(totals.averageOrderValue)}
+          current={totals.averageOrderValue}
+          previous={previousTotals.averageOrderValue}
+        />
+        <StatTile
+          label="Consultas por WhatsApp"
+          value={formatInteger(totals.whatsappClicks)}
+          current={totals.whatsappClicks}
+          previous={previousTotals.whatsappClicks}
+        />
+        <StatTile
+          label="Conversión"
+          value={`${conversion(totals)}%`}
+          current={conversion(totals)}
+          previous={conversion(previousTotals)}
+          hint="Pedidos por cada consulta de WhatsApp"
+        />
+      </div>
+
+      <Panel title="Ingresos por día">
+        <DailyChart daily={metrics.daily} />
+      </Panel>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Productos más vendidos" description="Por unidades vendidas">
+          <Ranking
+            label="Productos más vendidos"
+            empty="Sin ventas en este periodo."
+            rows={metrics.topProducts.map((p) => ({
+              key: p.productId ?? `eliminado-${p.name}`,
+              label: p.productId ? p.name : `${p.name} (eliminado)`,
+              value: p.units,
+              valueLabel: `${formatInteger(p.units)} u.`,
+              detail: formatPrice(p.revenue),
+            }))}
+          />
+        </Panel>
+        <Panel title="Más consultados por WhatsApp" description="Clics en “Consultar por WhatsApp” del producto">
+          <Ranking
+            label="Productos más consultados"
+            empty="Sin consultas en este periodo."
+            rows={metrics.topClicked.map((p) => ({
+              key: p.productId,
+              label: p.name,
+              value: p.clicks,
+              valueLabel: formatInteger(p.clicks),
+              detail: pluralize(p.units, "unidad vendida", "unidades vendidas"),
+            }))}
+          />
+        </Panel>
+      </div>
+
+      <Panel title="Ventas por categoría" description="Por ingresos">
+        <Ranking
+          label="Ventas por categoría"
+          empty="Sin ventas en este periodo."
+          rows={(totals.orders ? metrics.byCategory : []).map((c) => ({
+            key: c.category,
+            label: c.label,
+            value: c.revenue,
+            valueLabel: formatPrice(c.revenue),
+            detail: pluralize(c.units, "unidad", "unidades"),
+          }))}
+        />
+      </Panel>
+    </div>
+  )
+}
+
+function Panel({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+      <div className="mb-4">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
