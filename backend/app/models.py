@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.timeutils import utc_now
@@ -21,6 +21,25 @@ class Product(Base):
     images: Mapped[list[str]] = mapped_column(JSON, default=list)
     description: Mapped[str] = mapped_column(Text)
     materials: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    # Una fila por cada combinación de talla y color; se mantiene en sync con sizes y colors.
+    stock: Mapped[list["ProductStock"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="ProductStock.id"
+    )
+
+
+class ProductStock(Base):
+    """Unidades disponibles de una variante (talla + color) de un producto."""
+
+    __tablename__ = "product_stock"
+    __table_args__ = (UniqueConstraint("product_id", "size", "color"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    size: Mapped[str] = mapped_column(String(50))
+    color: Mapped[str] = mapped_column(String(50))
+    quantity: Mapped[int] = mapped_column(Integer, default=0)
+    # Las ventas anteriores a la fila no descontaron de ella; al borrarlas no se repone stock.
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
@@ -98,4 +117,13 @@ class WhatsAppClick(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     product_id: Mapped[str | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
+
+
+class HomeVisit(Base):
+    """Una carga de la página principal (home). Cada carga suma 1, sin distinguir visitantes."""
+
+    __tablename__ = "home_visits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)

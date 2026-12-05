@@ -15,6 +15,7 @@ from app.schemas import (
     ProductUpdate,
 )
 from app.security import require_admin
+from app.stock import sync_stock
 
 router = APIRouter(tags=["productos"])
 
@@ -76,7 +77,8 @@ def get_product(product_id: str, db: DbSession) -> ProductRead:
 def create_product(payload: ProductCreate, db: DbSession) -> ProductRead:
     if db.get(Product, payload.id) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un producto con ese id")
-    product = Product(**payload.model_dump())
+    product = Product(**payload.model_dump(exclude={"stock"}))
+    sync_stock(product, payload.stock)
     db.add(product)
     db.commit()
     return ProductRead.model_validate(product)
@@ -85,8 +87,10 @@ def create_product(payload: ProductCreate, db: DbSession) -> ProductRead:
 @router.patch("/products/{product_id}", dependencies=[Depends(require_admin)])
 def update_product(product_id: str, payload: ProductUpdate, db: DbSession) -> ProductRead:
     product = _get_or_404(db, product_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    for field, value in payload.model_dump(exclude_unset=True, exclude={"stock"}).items():
         setattr(product, field, value)
+    if payload.model_fields_set & {"sizes", "colors", "stock"}:
+        sync_stock(product, payload.stock)
     db.commit()
     return ProductRead.model_validate(product)
 

@@ -3,11 +3,11 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Order, Product, WhatsAppClick
+from app.models import HomeVisit, Order, Product, WhatsAppClick
 from app.schemas import (
     CATEGORY_LABELS,
     CategorySales,
@@ -16,6 +16,7 @@ from app.schemas import (
     MetricsTotals,
     ProductClicks,
     ProductSales,
+    VisitStats,
     WhatsAppClickCreate,
 )
 from app.security import require_admin
@@ -35,6 +36,29 @@ def track_whatsapp_click(payload: WhatsAppClickCreate, db: DbSession) -> Respons
     db.add(WhatsAppClick(product_id=payload.product_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/events/home-visit", status_code=status.HTTP_204_NO_CONTENT)
+def track_home_visit(db: DbSession) -> Response:
+    db.add(HomeVisit())
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _visit_stats(db: Session) -> VisitStats:
+    month_start = today_local().replace(day=1)
+    previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
+    this_month_utc = local_midnight_utc(month_start)
+    previous_month_utc = local_midnight_utc(previous_month_start)
+
+    def count(*conditions: ColumnElement[bool]) -> int:
+        return db.scalar(select(func.count()).select_from(HomeVisit).where(*conditions)) or 0
+
+    return VisitStats(
+        total=count(),
+        this_month=count(HomeVisit.created_at >= this_month_utc),
+        previous_month=count(HomeVisit.created_at >= previous_month_utc, HomeVisit.created_at < this_month_utc),
+    )
 
 
 def _totals(orders: list[Order], clicks: int) -> MetricsTotals:
@@ -125,4 +149,5 @@ def get_metrics(db: DbSession, days: Annotated[int, Query(ge=1, le=365)] = 30) -
         top_products=sorted(product_sales.values(), key=lambda s: (-s.units, -s.revenue))[:_TOP_LIMIT],
         top_clicked=sorted(top_clicked, key=lambda c: -c.clicks)[:_TOP_LIMIT],
         by_category=sorted(category_sales.values(), key=lambda c: -c.revenue),
+        visits=_visit_stats(db),
     )

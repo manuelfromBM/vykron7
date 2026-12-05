@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Faq, Product, SiteSettings, Testimonial
 from app.routers.site import SITE_SETTINGS_ID
 from app.schemas import FaqCreate, ProductCreate, SiteSettingsData, TestimonialCreate
+from app.stock import sync_stock
 from app.timeutils import utc_now
 
 _DATA_DIR = Path(__file__).parent
@@ -37,10 +38,14 @@ def seed_database(db: Session) -> None:
     if db.scalar(select(Product.id).limit(1)) is None:
         # created_at escalonado: el catálogo se ordena por fecha y así conserva el orden del JSON.
         now = utc_now()
-        db.add_all(
-            Product(**item.model_dump(), created_at=now + timedelta(microseconds=index))
-            for index, item in enumerate(_load_products())
-        )
+        for index, item in enumerate(_load_products()):
+            product = Product(**item.model_dump(exclude={"stock"}), created_at=now + timedelta(microseconds=index))
+            sync_stock(product, item.stock)
+            db.add(product)
+
+    # Productos creados antes de que existiera el stock: se les crean sus variantes en 0.
+    for product in db.scalars(select(Product).where(~Product.stock.any())):
+        sync_stock(product)
 
     if db.get(SiteSettings, SITE_SETTINGS_ID) is None:
         db.add(SiteSettings(id=SITE_SETTINGS_ID, **content.site.model_dump(mode="json")))

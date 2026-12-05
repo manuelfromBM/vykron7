@@ -25,6 +25,12 @@ class CamelModel(BaseModel):
 # --- Productos ---------------------------------------------------------------
 
 
+class StockItem(CamelModel):
+    size: str = Field(max_length=50)
+    color: str = Field(max_length=50)
+    quantity: int = Field(ge=0)
+
+
 class ProductBase(CamelModel):
     name: str = Field(min_length=1, max_length=200)
     category: ProductCategory
@@ -36,6 +42,8 @@ class ProductBase(CamelModel):
     images: list[str] = Field(min_length=1)
     description: str
     materials: str
+    # Unidades por talla × color. Las combinaciones que falten quedan en 0.
+    stock: list[StockItem] = []
 
 
 class ProductCreate(ProductBase):
@@ -53,6 +61,8 @@ class ProductUpdate(CamelModel):
     images: list[str] | None = Field(default=None, min_length=1)
     description: str | None = None
     materials: str | None = None
+    # Solo cambia las combinaciones incluidas; las demás conservan su cantidad.
+    stock: list[StockItem] | None = None
 
 
 class ProductRead(ProductBase):
@@ -229,6 +239,14 @@ class CategorySales(CamelModel):
     revenue: int
 
 
+class VisitStats(CamelModel):
+    """Cargas del home. Los meses son calendario en la zona horaria de la tienda."""
+
+    total: int
+    this_month: int
+    previous_month: int
+
+
 class Metrics(CamelModel):
     days: int
     since: date
@@ -238,3 +256,4 @@ class Metrics(CamelModel):
     top_products: list[ProductSales]
     top_clicked: list[ProductClicks]
     by_category: list[CategorySales]
+    visits: VisitStats
