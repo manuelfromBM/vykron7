@@ -170,5 +170,5 @@ export type Metrics = {
   topClicked: { productId: string; name: string; clicks: number; units: number }[]
   byCategory: { category: string; label: string; units: number; revenue: number }[]
   /** Cargas del home; los meses son calendario, independientes del periodo elegido. */
-  visits: { total: number; thisMonth: number; previousMonth: number }
+  visits?: { total: number; thisMonth: number; previousMonth: number }
 }
