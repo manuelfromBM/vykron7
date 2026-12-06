@@ -36,7 +36,7 @@ export function ProductModal({
 function ProductModalBody({ product, whatsappNumber }: { product: Product; whatsappNumber: string }) {
   const [activeImage, setActiveImage] = useState(0)
   // Parte en la primera variante con stock, para no abrir el modal en una agotada.
-  const firstAvailable = product.stock.find((item) => item.quantity > 0)
+  const firstAvailable = (product.stock ?? []).find((item) => item.quantity > 0)
   const [size, setSize] = useState(firstAvailable?.size ?? product.sizes[0])
   const [color, setColor] = useState(firstAvailable?.color ?? product.colors[0])
   const available = stockOf(product, size, color)
