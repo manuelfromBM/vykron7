@@ -1,0 +1,170 @@
+REPORTE: SISTEMA DE STOCK POR TALLA Y COLOR
+Proyecto Vykron7 · 23 de noviembre de 2026
+==========================================================================
+
+
+1. QUÉ SE HIZO (EN SIMPLE)
+--------------------------------------------------------------------------
+Cada producto ahora tiene unidades disponibles por cada combinación de
+talla y color. Por ejemplo, un pantalón con tallas S, M y L en colores
+Negro y Beige tiene 6 variantes, y cada una lleva su propia cantidad.
+
+- El stock se carga y se edita desde el panel de administración.
+- Cuando registras una venta, el stock se descuenta solo.
+- Cuando borras una venta, las unidades vuelven al stock.
+- La tienda muestra qué está agotado y cuándo quedan pocas unidades.
+
+
+2. IMPORTANTE ANTES DE EMPEZAR
+--------------------------------------------------------------------------
+Todos los productos que ya existían quedaron con stock 0, así que en la
+tienda aparecen como "Agotado". No es un error: el sistema no sabe cuántas
+unidades reales tienes.
+
+  -> Entra a cada producto en el admin, llena la grilla de stock y guarda.
+
+La base de datos de Neon ya se actualizó sola: al reiniciarse, el backend
+creó la tabla nueva "product_stock". No se borró ni se modificó ningún dato
+existente, solo se agregó esa tabla.
+
+
+3. DÓNDE ESTÁ CADA COSA (URLs)
+--------------------------------------------------------------------------
+Con el proyecto corriendo en tu computador:
+
+  Tienda (lo que ven los clientes)
+    http://localhost:3000
+
+  Panel de administración (pide contraseña)
+    http://localhost:3000/admin
+
+  Lista de productos, con su stock total
+    http://localhost:3000/admin/productos
+
+  Editar un producto y su stock
+    http://localhost:3000/admin/productos/<id-del-producto>
+    Ejemplo: http://localhost:3000/admin/productos/pantalon-cargo-verde
+
+  Crear un producto nuevo
+    http://localhost:3000/admin/productos/nuevo
+
+  Registrar ventas (aquí se descuenta el stock)
+    http://localhost:3000/admin/pedidos
+
+  API del backend, por si quieres ver los datos crudos
+    http://localhost:8000/api/products
+    http://localhost:8000/api/products/<id-del-producto>
+    http://localhost:8000/docs   (documentación interactiva de la API)
+
+
+4. CÓMO USARLO, PASO A PASO
+--------------------------------------------------------------------------
+
+4.1 Cargar o cambiar el stock de un producto
+    1. Ve a http://localhost:3000/admin/productos
+    2. Haz clic en el producto.
+    3. En la sección de tallas y colores verás una grilla "Stock":
+         - filas    = colores
+         - columnas = tallas
+       Ejemplo:
+                      S    M    L
+           Negro      3    5    0
+           Beige      2    0    1
+    4. Escribe las unidades de cada casilla y presiona "Guardar".
+
+    Notas:
+    - Si agregas una talla o un color en sus campos, la grilla suma la
+      fila o columna al tiro. Las variantes nuevas parten en 0.
+    - Si quitas una talla o un color, sus variantes se eliminan al guardar.
+    - Las cantidades que ya escribiste no se pierden al editar las tallas
+      o los colores.
+    - No se aceptan números negativos.
+
+4.2 Registrar una venta
+    1. Ve a http://localhost:3000/admin/pedidos
+    2. Elige el producto, la talla y el color.
+    3. Debajo aparece "Stock disponible: N unidades" para esa combinación.
+    4. Escribe la cantidad y presiona "Registrar venta".
+    5. El stock de esa talla y color baja automáticamente.
+
+    Si no hay unidades suficientes, la venta NO se guarda y aparece un
+    mensaje como: "Stock insuficiente: quedan 1 unidades".
+
+4.3 Borrar una venta (por ejemplo, si la cargaste mal)
+    - En http://localhost:3000/admin/pedidos, usa el botón de borrar de
+      esa venta. Las unidades vuelven al stock de esa talla y color.
+    - Excepción: las ventas registradas ANTES de que existiera el sistema
+      de stock nunca descontaron unidades, así que borrarlas tampoco
+      devuelve nada.
+
+4.4 Ver el stock rápido
+    En http://localhost:3000/admin/productos cada producto muestra sus
+    unidades totales (por ejemplo, "12 u.") o una etiqueta roja
+    "Sin stock" si no le queda nada.
+
+
+5. QUÉ VEN LOS CLIENTES EN LA TIENDA
+--------------------------------------------------------------------------
+En http://localhost:3000:
+
+  - Producto sin ninguna unidad: la tarjeta muestra "Agotado" y la foto
+    se ve en gris.
+  - Al abrir el detalle de un producto:
+      * Las tallas y colores sin stock aparecen tachadas.
+      * El detalle se abre directamente en una variante que sí tiene stock.
+      * Con 3 unidades o menos aparece "¡Quedan N unidades!" en rojo.
+      * Si la variante está agotada aparece: "Agotado en M / Negro.
+        Escríbenos y te avisamos cuando vuelva."
+  - El botón de WhatsApp sigue funcionando aunque la variante esté
+    agotada, para que el cliente pueda consultar o pedir que le avisen.
+
+  Ojo: los clientes no ven la cantidad exacta salvo cuando quedan 3 o
+  menos. La API pública (/api/products) sí incluye las cantidades.
+
+
+6. ARCHIVOS QUE SE MODIFICARON O CREARON
+--------------------------------------------------------------------------
+Backend (FastAPI):
+  backend/app/models.py            Tabla nueva ProductStock
+  backend/app/schemas.py           Campo "stock" en los productos
+  backend/app/stock.py             (nuevo) Mantiene las variantes al día
+  backend/app/routers/products.py  Guarda el stock al crear o editar
+  backend/app/routers/orders.py    Descuenta y devuelve stock con las ventas
+  backend/app/seed.py              Crea las variantes en 0 para productos antiguos
+  backend/tests/test_stock.py      (nuevo) Pruebas del stock
+  backend/tests/test_metrics.py    Se corrigió una prueba que usaba un color inexistente
+  backend/README.md                Documentación del stock
+
+Frontend (Next.js):
+  frontend/src/lib/types.ts                               Tipo StockItem
+  frontend/src/lib/stock.ts                               (nuevo) Funciones de ayuda
+  frontend/src/lib/admin/form-data.ts                     Lectura de la grilla
+  frontend/src/app/admin/actions.ts                       Envía el stock a la API
+  frontend/src/app/admin/(panel)/productos/product-form.tsx   Grilla de stock
+  frontend/src/app/admin/(panel)/productos/page.tsx           Stock total en la lista
+  frontend/src/app/admin/(panel)/pedidos/order-form.tsx       Stock disponible al vender
+  frontend/src/components/product-card.tsx                Etiqueta "Agotado"
+  frontend/src/components/product-modal.tsx               Variantes tachadas y "Quedan N"
+
+
+7. VERIFICACIÓN
+--------------------------------------------------------------------------
+  - Pruebas del backend: 30 de 30 pasan  (cd backend && uv run pytest)
+  - Tipos del backend sin errores          (cd backend && uv run mypy)
+  - Tipos y lint del frontend sin errores  (cd frontend && pnpm lint)
+  - La portada carga y muestra "Agotado" en los 16 productos (stock en 0).
+  - No probé el panel de admin en el navegador porque requiere tu
+    contraseña. El flujo de stock y ventas está cubierto por las pruebas
+    automáticas del backend.
+
+  Los cambios NO están en un commit todavía.
+
+
+8. PRÓXIMO PASO SUGERIDO: RESERVAS
+--------------------------------------------------------------------------
+Sobre este stock se pueden montar las reservas que conversamos:
+  - Reservar una talla y color para un cliente, con fecha de vencimiento.
+  - La reserva descuenta del stock disponible mientras esté activa.
+  - Al cerrarla se convierte en una venta (y suma en el dashboard).
+  - El cliente recibe un link privado del tipo
+    http://localhost:3000/reserva/<código> para ver su reserva.

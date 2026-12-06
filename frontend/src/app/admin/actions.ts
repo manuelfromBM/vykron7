@@ -3,7 +3,7 @@
 import { refresh, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { adminFetch, LOGIN_PATH } from "@/lib/admin/api"
-import { list, optionalInt, slugify, text } from "@/lib/admin/form-data"
+import { list, optionalInt, parseStockFieldName, slugify, text } from "@/lib/admin/form-data"
 import type { FormState } from "@/lib/admin/form-state"
 import { createSession, deleteSession } from "@/lib/admin/session"
 import { ApiError, apiFetch } from "@/lib/api/client"
@@ -16,7 +16,12 @@ import {
   type ProductCategory,
   type ProductInput,
   type ProductTag,
+  type Reservation,
+  type ReservationInput,
+  type ReservationItemInput,
+  type ReservationUpdate,
   type SiteSettings,
+  type StockItem,
   type TestimonialInput,
   type TokenResponse,
 } from "@/lib/types"
@@ -102,6 +107,15 @@ function parseProduct(formData: FormData): ProductInput | string {
   const compareAtPrice = optionalInt(formData, "compareAtPrice")
   if (Number.isNaN(compareAtPrice)) return "El precio anterior debe ser un número entero."
 
+  const stock: StockItem[] = []
+  for (const key of formData.keys()) {
+    const variant = parseStockFieldName(key)
+    if (!variant) continue
+    const quantity = optionalInt(formData, key) ?? 0
+    if (Number.isNaN(quantity) || quantity < 0) return "El stock debe ser un número entero de 0 o más."
+    stock.push({ ...variant, quantity })
+  }
+
   return {
     name: text(formData, "name"),
     category,
@@ -113,6 +127,7 @@ function parseProduct(formData: FormData): ProductInput | string {
     images: list(formData, "images"),
     description: text(formData, "description"),
     materials: text(formData, "materials"),
+    stock,
   }
 }
 
@@ -261,4 +276,103 @@ export async function createOrder(_prev: FormState, formData: FormData): Promise
 export async function deleteOrder(orderId: number): Promise<void> {
   await adminFetch(`/orders/${orderId}`, { method: "DELETE" })
   refresh()
+}
+
+// --- Reservas ----------------------------------------------------------------
+
+/** Solo dígitos. Un celular chileno de 9 dígitos (9XXXXXXXX) se completa con el 56 para WhatsApp. */
+function normalizePhone(value: string): string {
+  const digits = value.replace(/\D/g, "")
+  return /^9\d{8}$/.test(digits) ? `56${digits}` : digits
+}
+
+function parseReservationCustomer(formData: FormData): ReservationUpdate | string {
+  const customerName = text(formData, "customerName")
+  if (!customerName) return "Indica para quién es la reserva."
+  return {
+    customerName,
+    customerPhone: normalizePhone(text(formData, "customerPhone")),
+    note: text(formData, "note"),
+    expiresOn: text(formData, "expiresOn") || null,
+  }
+}
+
+/** Las líneas llegan como JSON en un campo oculto que arma el formulario en el cliente. */
+function parseReservationItems(formData: FormData): ReservationItemInput[] | string {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text(formData, "items") || "[]")
+  } catch {
+    return "No se pudieron leer los productos de la reserva."
+  }
+  if (!Array.isArray(raw) || raw.length === 0) return "Agrega al menos un producto."
+
+  const items: ReservationItemInput[] = []
+  for (const [index, line] of raw.entries()) {
+    const label = `Producto ${index + 1}`
+    if (typeof line !== "object" || line === null) return `${label}: datos inválidos.`
+    const { productId, size, color, quantity, unitPrice } = line as Record<string, unknown>
+    if (typeof productId !== "string" || !productId) return `${label}: elige un producto.`
+    if (typeof size !== "string" || typeof color !== "string") return `${label}: elige talla y color.`
+    const qty = Number(quantity)
+    if (!Number.isInteger(qty) || qty < 1) return `${label}: la cantidad debe ser 1 o más.`
+    const priceText = typeof unitPrice === "string" ? unitPrice.replace(/[.\s$]/g, "") : ""
+    const price = priceText ? Number(priceText) : null
+    if (price !== null && (!Number.isInteger(price) || price < 0)) {
+      return `${label}: el precio debe ser un número entero.`
+    }
+    items.push({ productId, size, color, quantity: qty, unitPrice: price })
+  }
+  return items
+}
+
+export async function createReservation(_prev: FormState, formData: FormData): Promise<FormState> {
+  const customer = parseReservationCustomer(formData)
+  if (typeof customer === "string") return { status: "error", message: customer }
+  const items = parseReservationItems(formData)
+  if (typeof items === "string") return { status: "error", message: items }
+
+  const payload: ReservationInput = { ...customer, items }
+  let reservation: Reservation
+  try {
+    reservation = await adminFetch<Reservation>("/reservations", { method: "POST", body: JSON.stringify(payload) })
+  } catch (error) {
+    return errorState(error)
+  }
+  // La reserva aparta stock: la tienda debe mostrar las unidades actualizadas.
+  updateTag(CACHE_TAGS.products)
+  redirect(`/admin/reservas/${reservation.id}?creada=1`)
+}
+
+export async function updateReservation(
+  reservationId: number,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const customer = parseReservationCustomer(formData)
+  if (typeof customer === "string") return { status: "error", message: customer }
+  try {
+    await adminFetch(`/reservations/${reservationId}`, { method: "PATCH", body: JSON.stringify(customer) })
+  } catch (error) {
+    return errorState(error)
+  }
+  refresh()
+  return { status: "success", message: "Datos de la reserva guardados." }
+}
+
+export async function cancelReservation(reservationId: number): Promise<void> {
+  await adminFetch(`/reservations/${reservationId}/cancel`, { method: "POST" })
+  updateTag(CACHE_TAGS.products)
+  refresh()
+}
+
+export async function completeReservation(reservationId: number): Promise<void> {
+  await adminFetch(`/reservations/${reservationId}/complete`, { method: "POST" })
+  refresh()
+}
+
+export async function deleteReservation(reservationId: number): Promise<void> {
+  await adminFetch(`/reservations/${reservationId}`, { method: "DELETE" })
+  updateTag(CACHE_TAGS.products)
+  redirect("/admin/reservas")
 }

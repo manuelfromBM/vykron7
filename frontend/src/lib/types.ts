@@ -6,6 +6,12 @@ export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]
 export const PRODUCT_TAGS = ["Nuevo", "Últimas unidades", "Oferta"] as const
 export type ProductTag = (typeof PRODUCT_TAGS)[number]
 
+export type StockItem = {
+  size: string
+  color: string
+  quantity: number
+}
+
 export type Product = {
   id: string
   name: string
@@ -18,6 +24,8 @@ export type Product = {
   images: string[]
   description: string
   materials: string
+  /** Una entrada por cada talla × color. */
+  stock: StockItem[]
 }
 
 export type ProductInput = Omit<Product, "id">
@@ -91,6 +99,59 @@ export type OrderInput = {
   soldOn: string | null
 }
 
+export type ReservationStatus = "activa" | "vendida" | "cancelada"
+
+export type ReservationItem = {
+  productId: string | null
+  productName: string
+  category: string
+  image: string
+  size: string
+  color: string
+  quantity: number
+  unitPrice: number
+}
+
+/** Lo que ve el cliente en su link (sin teléfono ni nota interna). */
+export type PublicReservation = {
+  code: string
+  customerName: string
+  /** Día límite (YYYY-MM-DD) o null si no vence. */
+  expiresOn: string | null
+  status: ReservationStatus
+  /** Activa con la fecha límite ya pasada. */
+  expired: boolean
+  createdAt: string
+  items: ReservationItem[]
+  totalUnits: number
+  total: number
+}
+
+export type Reservation = PublicReservation & {
+  id: number
+  customerPhone: string
+  note: string
+  closedAt: string | null
+}
+
+export type ReservationItemInput = {
+  productId: string
+  size: string
+  color: string
+  quantity: number
+  unitPrice: number | null
+}
+
+export type ReservationInput = {
+  customerName: string
+  customerPhone: string
+  note: string
+  expiresOn: string | null
+  items: ReservationItemInput[]
+}
+
+export type ReservationUpdate = Omit<ReservationInput, "items">
+
 export type MetricsTotals = {
   revenue: number
   orders: number
@@ -108,4 +169,6 @@ export type Metrics = {
   topProducts: { productId: string | null; name: string; units: number; revenue: number }[]
   topClicked: { productId: string; name: string; clicks: number; units: number }[]
   byCategory: { category: string; label: string; units: number; revenue: number }[]
+  /** Cargas del home; los meses son calendario, independientes del periodo elegido. */
+  visits: { total: number; thisMonth: number; previousMonth: number }
 }

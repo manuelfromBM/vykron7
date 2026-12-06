@@ -30,3 +30,12 @@ export async function trackWhatsAppClick(productId: string | null): Promise<void
     // Una métrica perdida no debe romper la consulta del cliente.
   }
 }
+
+/** Registra una carga de la página principal para las métricas. Nunca falla hacia el usuario. */
+export async function trackHomeVisit(): Promise<void> {
+  try {
+    await apiFetch("/events/home-visit", { method: "POST" })
+  } catch {
+    // Una métrica perdida no debe afectar la navegación.
+  }
+}

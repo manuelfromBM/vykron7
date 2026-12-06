@@ -92,6 +92,22 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
         />
       </div>
 
+      <section aria-labelledby="visitas" className="flex flex-col gap-3">
+        <h2 id="visitas" className="text-lg font-semibold">
+          Visitas a la página principal
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatTile
+            label="Visitas este mes"
+            value={formatInteger(metrics.visits.thisMonth)}
+            current={metrics.visits.thisMonth}
+            previous={metrics.visits.previousMonth}
+            hint="Comparado con el mes anterior completo"
+          />
+          <StatTile label="Visitas totales" value={formatInteger(metrics.visits.total)} hint="Desde que se empezó a medir" />
+        </div>
+      </section>
+
       <Panel title="Ingresos por día">
         <DailyChart daily={metrics.daily} />
       </Panel>

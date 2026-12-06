@@ -195,6 +195,70 @@ class OrderRead(CamelModel):
     sold_at: datetime
 
 
+# --- Reservas ----------------------------------------------------------------
+
+ReservationStatus = Literal["activa", "vendida", "cancelada"]
+
+
+class ReservationItemCreate(CamelModel):
+    product_id: str = Field(min_length=1, max_length=100)
+    size: str = Field(min_length=1, max_length=50)
+    color: str = Field(min_length=1, max_length=50)
+    quantity: int = Field(default=1, ge=1, le=1000)
+    # None = precio actual del producto.
+    unit_price: int | None = Field(default=None, ge=0)
+
+
+class ReservationCreate(CamelModel):
+    customer_name: str = Field(min_length=1, max_length=100)
+    customer_phone: str = Field(default="", max_length=20)
+    note: str = ""
+    expires_on: date | None = None
+    items: list[ReservationItemCreate] = Field(min_length=1, max_length=50)
+
+
+class ReservationUpdate(CamelModel):
+    """Solo los datos del cliente; los productos no se editan para no descuadrar el stock."""
+
+    customer_name: str | None = Field(default=None, min_length=1, max_length=100)
+    customer_phone: str | None = Field(default=None, max_length=20)
+    note: str | None = None
+    expires_on: date | None = None
+
+
+class ReservationItemRead(CamelModel):
+    product_id: str | None
+    product_name: str
+    category: str
+    image: str
+    size: str
+    color: str
+    quantity: int
+    unit_price: int
+
+
+class PublicReservation(CamelModel):
+    """Lo que ve el cliente en su link: sin teléfono ni nota interna."""
+
+    code: str
+    customer_name: str
+    expires_on: date | None
+    status: ReservationStatus
+    # Activa con fecha límite ya pasada. No libera stock sola: el admin decide si cancelar.
+    expired: bool
+    created_at: datetime
+    items: list[ReservationItemRead]
+    total_units: int
+    total: int
+
+
+class ReservationRead(PublicReservation):
+    id: int
+    customer_phone: str
+    note: str
+    closed_at: datetime | None
+
+
 # --- Eventos y métricas ------------------------------------------------------
 
 

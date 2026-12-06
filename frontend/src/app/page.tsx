@@ -1,4 +1,5 @@
 import { SiteHeader } from "@/components/site-header"
+import { HomeVisitTracker } from "@/components/home-visit-tracker"
 import { WhatsAppFloatButton } from "@/components/whatsapp-float-button"
 import { SocialFloatButtons } from "@/components/social-float-buttons"
 import { Hero } from "@/components/sections/hero"
@@ -24,6 +25,7 @@ export default async function Home() {
 
   return (
     <div className="flex flex-1 flex-col">
+      <HomeVisitTracker />
       <SiteHeader site={site} />
       <main className="flex-1">
         <Hero site={site} />

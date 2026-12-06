@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { adminFetch } from "@/lib/admin/api"
 import { categoryLabels } from "@/lib/products"
+import { totalStock } from "@/lib/stock"
 import type { Product } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
 
@@ -57,10 +58,16 @@ async function ProductList() {
                 </Badge>
               ))}
             </div>
+            <StockSummary units={totalStock(product)} />
             <span className="text-sm tabular-nums">{formatPrice(product.price)}</span>
           </Link>
         </li>
       ))}
     </ul>
   )
+}
+
+function StockSummary({ units }: { units: number }) {
+  if (units === 0) return <Badge variant="destructive">Sin stock</Badge>
+  return <span className="text-xs text-muted-foreground tabular-nums">{units} u.</span>
 }

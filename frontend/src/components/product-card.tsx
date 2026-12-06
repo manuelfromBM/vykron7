@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { totalStock } from "@/lib/stock"
 import type { Product, ProductTag } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
 
@@ -17,6 +18,7 @@ export function ProductCard({
   product: Product
   onSelect: (product: Product) => void
 }) {
+  const soldOut = totalStock(product) === 0
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       <button
@@ -29,10 +31,11 @@ export function ProductCard({
           alt={product.name}
           fill
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-105"
+          className={`object-cover transition-transform duration-300 group-hover:scale-105 ${soldOut ? "opacity-60 grayscale" : ""}`}
         />
-        {product.tags && product.tags.length > 0 && (
+        {(soldOut || product.tags.length > 0) && (
           <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+            {soldOut && <Badge variant="outline" className="bg-background/90">Agotado</Badge>}
             {product.tags.map((tag) => (
               <Badge key={tag} variant={tagVariant[tag]}>
                 {tag}

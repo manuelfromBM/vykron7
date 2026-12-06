@@ -1,12 +1,21 @@
 "use client"
 
+import { useState } from "react"
 import { ActionForm } from "@/components/admin/action-form"
 import { SelectField, TextAreaField, TextField } from "@/components/admin/field"
+import { Input } from "@/components/ui/input"
+import { stockFieldName } from "@/lib/admin/form-data"
 import type { FormState } from "@/lib/admin/form-state"
 import { categoryLabels } from "@/lib/products"
+import { stockOf } from "@/lib/stock"
 import { PRODUCT_CATEGORIES, PRODUCT_TAGS, type Product } from "@/lib/types"
 
 const categoryOptions = PRODUCT_CATEGORIES.map((value) => ({ value, label: categoryLabels[value] }))
+
+/** Igual que list() en form-data.ts, pero sin repetidos: cada valor es una fila o columna del stock. */
+function splitList(value: string): string[] {
+  return Array.from(new Set(value.split(/[,\n]/).map((item) => item.trim()).filter(Boolean)))
+}
 
 export function ProductForm({
   action,
@@ -17,6 +26,9 @@ export function ProductForm({
   product?: Product
   submitLabel: string
 }) {
+  const [sizes, setSizes] = useState(product?.sizes ?? [])
+  const [colors, setColors] = useState(product?.colors ?? [])
+
   return (
     <ActionForm action={action} submitLabel={submitLabel}>
       <fieldset className="grid gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10 sm:grid-cols-2">
@@ -52,8 +64,23 @@ export function ProductForm({
 
       <fieldset className="grid gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10 sm:grid-cols-2">
         <legend className="sr-only">Variantes</legend>
-        <TextField name="sizes" label="Tallas" defaultValue={product?.sizes.join(", ")} required hint="Separadas por coma. Ej: S, M, L, XL" />
-        <TextField name="colors" label="Colores" defaultValue={product?.colors.join(", ")} required hint="Separados por coma." />
+        <TextField
+          name="sizes"
+          label="Tallas"
+          defaultValue={product?.sizes.join(", ")}
+          onChange={(event) => setSizes(splitList(event.target.value))}
+          required
+          hint="Separadas por coma. Ej: S, M, L, XL"
+        />
+        <TextField
+          name="colors"
+          label="Colores"
+          defaultValue={product?.colors.join(", ")}
+          onChange={(event) => setColors(splitList(event.target.value))}
+          required
+          hint="Separados por coma."
+        />
+        <StockGrid sizes={sizes} colors={colors} product={product} />
         <TextAreaField
           name="images"
           label="Imágenes"
@@ -71,5 +98,58 @@ export function ProductForm({
         <TextField name="materials" label="Materiales" defaultValue={product?.materials} required />
       </fieldset>
     </ActionForm>
+  )
+}
+
+function StockGrid({ sizes, colors, product }: { sizes: string[]; colors: string[]; product?: Product }) {
+  if (sizes.length === 0 || colors.length === 0) {
+    return <p className="text-xs text-muted-foreground sm:col-span-2">Agrega tallas y colores para cargar el stock.</p>
+  }
+  // Los inputs no son controlados: con las keys por talla y color, cada cantidad escrita se
+  // conserva aunque se agreguen o quiten otras tallas o colores.
+  return (
+    <div className="flex flex-col gap-1.5 sm:col-span-2">
+      <span className="text-sm font-medium">Stock</span>
+      <div className="overflow-x-auto">
+        <table className="text-sm">
+          <thead>
+            <tr>
+              <th scope="col" className="sr-only">Color</th>
+              {sizes.map((size) => (
+                <th key={size} scope="col" className="px-1 pb-1 font-medium text-muted-foreground">
+                  {size}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {colors.map((color) => (
+              <tr key={color}>
+                <th scope="row" className="pr-3 text-left font-normal whitespace-nowrap">
+                  {color}
+                </th>
+                {sizes.map((size) => (
+                  <td key={size} className="p-1">
+                    <Input
+                      type="number"
+                      name={stockFieldName(size, color)}
+                      aria-label={`Stock ${size} ${color}`}
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      defaultValue={product ? stockOf(product, size, color) : 0}
+                      className="w-16 text-center tabular-nums"
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Unidades disponibles por talla y color. Al registrar una venta se descuentan solas.
+      </p>
+    </div>
   )
 }

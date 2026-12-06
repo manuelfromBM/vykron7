@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { trackWhatsAppClick } from "@/app/actions"
+import { LOW_STOCK_THRESHOLD, stockOf } from "@/lib/stock"
 import type { Product } from "@/lib/types"
 import { buildWhatsAppLink, formatPrice, productInquiryMessage } from "@/lib/whatsapp"
 
@@ -34,8 +35,11 @@ export function ProductModal({
 
 function ProductModalBody({ product, whatsappNumber }: { product: Product; whatsappNumber: string }) {
   const [activeImage, setActiveImage] = useState(0)
-  const [size, setSize] = useState(product.sizes[0])
-  const [color, setColor] = useState(product.colors[0])
+  // Parte en la primera variante con stock, para no abrir el modal en una agotada.
+  const firstAvailable = product.stock.find((item) => item.quantity > 0)
+  const [size, setSize] = useState(firstAvailable?.size ?? product.sizes[0])
+  const [color, setColor] = useState(firstAvailable?.color ?? product.colors[0])
+  const available = stockOf(product, size, color)
 
   const whatsappHref = buildWhatsAppLink(
     whatsappNumber,
@@ -108,7 +112,7 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
                 s === size
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-input hover:bg-muted"
-              }`}
+              } ${stockOf(product, s, color) === 0 ? "line-through opacity-60" : ""}`}
             >
               {s}
             </button>
@@ -128,13 +132,27 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
                 c === color
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-input hover:bg-muted"
-              }`}
+              } ${stockOf(product, size, c) === 0 ? "line-through opacity-60" : ""}`}
             >
               {c}
             </button>
           ))}
         </div>
       </div>
+
+      <p role="status" className="text-sm">
+        {available === 0 ? (
+          <span className="text-muted-foreground">
+            Agotado en {size} / {color}. Escríbenos y te avisamos cuando vuelva.
+          </span>
+        ) : available <= LOW_STOCK_THRESHOLD ? (
+          <span className="font-medium text-destructive">
+            {available === 1 ? "¡Queda 1 unidad!" : `¡Quedan ${available} unidades!`}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Disponible</span>
+        )}
+      </p>
 
       <Button
         size="lg"

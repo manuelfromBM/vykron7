@@ -9,6 +9,7 @@ export const adminLinks = [
   { href: "/admin/sitio", label: "Datos del sitio" },
   { href: "/admin/productos", label: "Productos" },
   { href: "/admin/pedidos", label: "Pedidos" },
+  { href: "/admin/reservas", label: "Reservas" },
   { href: "/admin/testimonios", label: "Testimonios" },
   { href: "/admin/preguntas", label: "Preguntas frecuentes" },
   { href: "/admin/suscriptores", label: "Suscriptores" },

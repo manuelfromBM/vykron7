@@ -2,7 +2,10 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from app.timeutils import today_local
+from app import main
+from app.database import get_db
+from app.models import HomeVisit
+from app.timeutils import local_midnight_utc, today_local
 
 
 def test_orders_and_metrics_require_auth(client: TestClient) -> None:
@@ -15,7 +18,7 @@ def test_order_uses_product_price_by_default(client: TestClient, admin_headers: 
     product = client.get("/api/products/pantalon-parachute-gris").json()
     res = client.post(
         "/api/orders",
-        json={"productId": product["id"], "size": "M", "color": "Gris", "quantity": 2},
+        json={"productId": product["id"], "quantity": 2},
         headers=admin_headers,
     )
     assert res.status_code == 201
@@ -92,3 +95,24 @@ def test_deleted_product_keeps_its_sales(client: TestClient, admin_headers: dict
     metrics = client.get("/api/metrics", headers=admin_headers).json()
     assert metrics["topProducts"][0]["productId"] is None
     assert metrics["totals"]["revenue"] == 5000
+
+
+def test_home_visits(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.post("/api/events/home-visit").status_code == 204
+    assert client.post("/api/events/home-visit").status_code == 204
+
+    # Visitas antiguas insertadas directo en la base: una del mes anterior y una de hace dos meses.
+    month_start = today_local().replace(day=1)
+    previous_month = month_start - timedelta(days=1)
+    two_months_ago = previous_month.replace(day=1) - timedelta(days=1)
+    db = next(main.app.dependency_overrides[get_db]())
+    db.add_all(
+        [
+            HomeVisit(created_at=local_midnight_utc(previous_month) + timedelta(hours=12)),
+            HomeVisit(created_at=local_midnight_utc(two_months_ago) + timedelta(hours=12)),
+        ]
+    )
+    db.commit()
+
+    visits = client.get("/api/metrics", headers=admin_headers).json()["visits"]
+    assert visits == {"total": 4, "thisMonth": 2, "previousMonth": 1}

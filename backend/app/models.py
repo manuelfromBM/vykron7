@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -127,3 +127,41 @@ class HomeVisit(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
+
+
+class Reservation(Base):
+    """Productos apartados para un cliente. Se crea en el admin y el cliente la ve por su link."""
+
+    __tablename__ = "reservations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # Código aleatorio del link público; difícil de adivinar para que nadie vea reservas ajenas.
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    customer_name: Mapped[str] = mapped_column(String(100))
+    customer_phone: Mapped[str] = mapped_column(String(20), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    # Día límite en la zona de la tienda. None = sin vencimiento.
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    # "activa" (aparta stock), "vendida" (pasó a pedidos) o "cancelada" (stock devuelto).
+    status: Mapped[str] = mapped_column(String(20), default="activa", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    items: Mapped[list["ReservationItem"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="ReservationItem.id"
+    )
+
+
+class ReservationItem(Base):
+    __tablename__ = "reservation_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reservation_id: Mapped[int] = mapped_column(ForeignKey("reservations.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[str | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"), index=True)
+    # Copia del producto al reservar, para que la reserva no cambie si el producto se edita o elimina.
+    product_name: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(50))
+    image: Mapped[str] = mapped_column(String(500), default="")
+    size: Mapped[str] = mapped_column(String(50))
+    color: Mapped[str] = mapped_column(String(50))
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_price: Mapped[int] = mapped_column(Integer)

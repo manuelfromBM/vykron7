@@ -11,8 +11,9 @@ export function StatTile({
 }: {
   label: string
   value: string
-  current: number
-  previous: number
+  current?: number
+  /** Sin valor anterior no se muestra la comparación. */
+  previous?: number
   hero?: boolean
   hint?: string
 }) {
@@ -20,7 +21,7 @@ export function StatTile({
     <div className="flex flex-col gap-1 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className={cn("font-sans font-semibold tabular-nums", hero ? "text-5xl" : "text-3xl")}>{value}</p>
-      <Delta current={current} previous={previous} />
+      {current !== undefined && previous !== undefined && <Delta current={current} previous={previous} />}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   )

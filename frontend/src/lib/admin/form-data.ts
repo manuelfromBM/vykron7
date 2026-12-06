@@ -26,3 +26,21 @@ export function slugify(value: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
 }
+
+const STOCK_FIELD_PREFIX = "stock:"
+
+/** Nombre del input de stock de una variante. JSON para que tallas o colores con comas no se mezclen. */
+export function stockFieldName(size: string, color: string): string {
+  return STOCK_FIELD_PREFIX + JSON.stringify([size, color])
+}
+
+/** Inverso de stockFieldName; null si el campo no es de stock o viene malformado. */
+export function parseStockFieldName(name: string): { size: string; color: string } | null {
+  if (!name.startsWith(STOCK_FIELD_PREFIX)) return null
+  try {
+    const [size, color] = JSON.parse(name.slice(STOCK_FIELD_PREFIX.length)) as unknown[]
+    return typeof size === "string" && typeof color === "string" ? { size, color } : null
+  } catch {
+    return null
+  }
+}

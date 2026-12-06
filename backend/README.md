@@ -58,6 +58,15 @@ expone al navegador.
 | GET | `/api/newsletter/subscribers` | admin | Lista suscriptores |
 | DELETE | `/api/newsletter/subscribers/{id}` | admin | Elimina un suscriptor |
 
+### Stock
+
+Cada producto trae `stock: [{ size, color, quantity }]`, con una entrada por cada talla × color
+(tabla `product_stock`). Se mantiene sola: al cambiar `sizes` o `colors` se crean las variantes
+nuevas en 0 y se borran las que sobran. En `PATCH` basta mandar las variantes que cambian.
+
+Registrar un pedido con talla y color descuenta esas unidades (409 si no alcanzan) y borrarlo las
+repone. Los pedidos sin talla ni color no tocan el stock.
+
 Las respuestas usan camelCase (`compareAtPrice`) para calzar con `frontend/src/lib/types.ts`.
 
 ## Configuración (`.env`)
