@@ -9,5 +9,5 @@ export function stockOf(product: Product, size: string, color: string): number {
 }
 
 export function totalStock(product: Product): number {
-  return product.stock.reduce((sum, item) => sum + item.quantity, 0)
+  return (product.stock ?? []).reduce((sum, item) => sum + item.quantity, 0)
 }
