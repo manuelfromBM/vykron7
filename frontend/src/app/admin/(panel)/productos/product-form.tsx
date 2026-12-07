@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { ActionForm } from "@/components/admin/action-form"
 import { SelectField, TextAreaField, TextField } from "@/components/admin/field"
+import { ImageUploadButton } from "@/components/admin/image-upload-button"
 import { Input } from "@/components/ui/input"
 import { stockFieldName } from "@/lib/admin/form-data"
 import type { FormState } from "@/lib/admin/form-state"
@@ -28,6 +29,7 @@ export function ProductForm({
 }) {
   const [sizes, setSizes] = useState(product?.sizes ?? [])
   const [colors, setColors] = useState(product?.colors ?? [])
+  const [images, setImages] = useState(product?.images.join("\n") ?? "")
 
   return (
     <ActionForm action={action} submitLabel={submitLabel}>
@@ -81,15 +83,20 @@ export function ProductForm({
           hint="Separados por coma."
         />
         <StockGrid sizes={sizes} colors={colors} product={product} />
-        <TextAreaField
-          name="images"
-          label="Imágenes"
-          defaultValue={product?.images.join("\n")}
-          required
-          rows={3}
-          className="sm:col-span-2"
-          hint="Una URL por línea. La primera es la portada. El dominio debe estar permitido en next.config.ts."
-        />
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <TextAreaField
+            name="images"
+            label="Imágenes"
+            value={images}
+            onChange={(event) => setImages(event.target.value)}
+            required
+            rows={3}
+            hint="Una URL por línea. La primera es la portada. Sube archivos a Cloudinary o pega URLs de un dominio permitido en next.config.ts."
+          />
+          <ImageUploadButton
+            onUploaded={(url) => setImages((prev) => (prev.trim() ? `${prev.trimEnd()}\n${url}` : url))}
+          />
+        </div>
       </fieldset>
 
       <fieldset className="grid gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">

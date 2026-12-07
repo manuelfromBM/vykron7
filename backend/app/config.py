@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     token_ttl_minutes: int = 60 * 8
     # Zona horaria de la tienda: define qué es "hoy" y cómo se agrupan las métricas por día.
     timezone: str = "America/Santiago"
+    # Credenciales de Cloudinary (Dashboard > API Keys). Vacías = subida de imágenes deshabilitada.
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+    cloudinary_folder: str = "vykron7/productos"
 
 
 settings = Settings()

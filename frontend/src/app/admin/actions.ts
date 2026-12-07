@@ -24,6 +24,7 @@ import {
   type StockItem,
   type TestimonialInput,
   type TokenResponse,
+  type UploadSignature,
 } from "@/lib/types"
 
 function errorState(error: unknown): FormState {
@@ -128,6 +129,22 @@ function parseProduct(formData: FormData): ProductInput | string {
     description: text(formData, "description"),
     materials: text(formData, "materials"),
     stock,
+  }
+}
+
+// --- Imágenes ----------------------------------------------------------------
+
+export type UploadSignatureResult = { ok: true; signature: UploadSignature } | { ok: false; message: string }
+
+/** Pide a la API una firma de Cloudinary; el navegador sube el archivo directo con ella. */
+export async function getUploadSignature(): Promise<UploadSignatureResult> {
+  try {
+    const signature = await adminFetch<UploadSignature>("/uploads/signature", { method: "POST" })
+    return { ok: true, signature }
+  } catch (error) {
+    // Igual que errorState(): solo errores de la API; redirect() debe propagarse.
+    if (error instanceof ApiError) return { ok: false, message: error.message }
+    throw error
   }
 }
 

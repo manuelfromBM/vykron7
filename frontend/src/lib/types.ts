@@ -74,6 +74,15 @@ export type TokenResponse = {
   expiresAt: string
 }
 
+/** Firma de FastAPI para subir un archivo directo del navegador a Cloudinary. */
+export type UploadSignature = {
+  cloudName: string
+  apiKey: string
+  timestamp: number
+  folder: string
+  signature: string
+}
+
 export type Order = {
   id: number
   productId: string | null

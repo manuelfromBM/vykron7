@@ -104,6 +104,17 @@ class TokenResponse(CamelModel):
     expires_at: datetime
 
 
+# --- Subida de imágenes ------------------------------------------------------
+
+
+class UploadSignature(CamelModel):
+    cloud_name: str
+    api_key: str
+    timestamp: int
+    folder: str
+    signature: str
+
+
 # --- Configuración del sitio -------------------------------------------------
 
 
