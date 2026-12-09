@@ -29,17 +29,22 @@ export function slugify(value: string): string {
 
 const STOCK_FIELD_PREFIX = "stock:"
 
-/** Nombre del input de stock de una variante. JSON para que tallas o colores con comas no se mezclen. */
+/**
+ * Nombre del input de stock de una variante. Talla y color van con encodeURIComponent para que
+ * comas o "|" no se mezclen. No usar JSON: el navegador envía las comillas del nombre como %22
+ * y el parser de server actions de Next no las decodifica, así que el campo se perdía.
+ */
 export function stockFieldName(size: string, color: string): string {
-  return STOCK_FIELD_PREFIX + JSON.stringify([size, color])
+  return `${STOCK_FIELD_PREFIX}${encodeURIComponent(size)}|${encodeURIComponent(color)}`
 }
 
 /** Inverso de stockFieldName; null si el campo no es de stock o viene malformado. */
 export function parseStockFieldName(name: string): { size: string; color: string } | null {
   if (!name.startsWith(STOCK_FIELD_PREFIX)) return null
+  const parts = name.slice(STOCK_FIELD_PREFIX.length).split("|")
+  if (parts.length !== 2) return null
   try {
-    const [size, color] = JSON.parse(name.slice(STOCK_FIELD_PREFIX.length)) as unknown[]
-    return typeof size === "string" && typeof color === "string" ? { size, color } : null
+    return { size: decodeURIComponent(parts[0]), color: decodeURIComponent(parts[1]) }
   } catch {
     return null
   }
