@@ -48,6 +48,8 @@ class ProductBase(CamelModel):
 
 class ProductCreate(ProductBase):
     id: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
+    # Solo admin: no está en ProductBase para que nunca salga en la API pública.
+    cost_price: int | None = Field(default=None, ge=0)
 
 
 class ProductUpdate(CamelModel):
@@ -61,12 +63,19 @@ class ProductUpdate(CamelModel):
     images: list[str] | None = Field(default=None, min_length=1)
     description: str | None = None
     materials: str | None = None
+    cost_price: int | None = Field(default=None, ge=0)
     # Solo cambia las combinaciones incluidas; las demás conservan su cantidad.
     stock: list[StockItem] | None = None
 
 
 class ProductRead(ProductBase):
+    """Producto público: sin precio de costo."""
+
     id: str
+
+
+class AdminProductRead(ProductRead):
+    cost_price: int | None
 
 
 class Category(CamelModel):
@@ -186,6 +195,8 @@ class OrderCreate(CamelModel):
     quantity: int = Field(default=1, ge=1, le=1000)
     # None = precio actual del producto.
     unit_price: int | None = Field(default=None, ge=0)
+    # Obligatorio si unit_price queda bajo el precio del producto.
+    discount_reason: str = Field(default="", max_length=500)
     customer_name: str = Field(default="", max_length=100)
     note: str = ""
     # Día de la venta en la zona de la tienda. None u hoy = ahora mismo.
@@ -201,6 +212,9 @@ class OrderRead(CamelModel):
     color: str
     quantity: int
     unit_price: int
+    list_price: int | None
+    discount_reason: str
+    unit_cost: int | None
     customer_name: str
     note: str
     sold_at: datetime
@@ -235,6 +249,23 @@ class ReservationUpdate(CamelModel):
     customer_phone: str | None = Field(default=None, max_length=20)
     note: str | None = None
     expires_on: date | None = None
+
+
+class ReservationSaleLine(CamelModel):
+    """Unidades de un producto de la reserva vendidas a un mismo precio."""
+
+    # Posición del producto en reservation.items (0 = el primero).
+    item_index: int = Field(ge=0)
+    quantity: int = Field(ge=1, le=1000)
+    unit_price: int = Field(ge=0)
+    # Obligatorio si unit_price queda bajo el precio de la reserva.
+    discount_reason: str = Field(default="", max_length=500)
+
+
+class ReservationComplete(CamelModel):
+    """Vacío = todo al precio de la reserva. Si un producto aparece, sus líneas deben sumar sus unidades."""
+
+    lines: list[ReservationSaleLine] = Field(default=[], max_length=500)
 
 
 class ReservationItemRead(CamelModel):
@@ -284,6 +315,12 @@ class MetricsTotals(CamelModel):
     units: int
     whatsapp_clicks: int
     average_order_value: int
+    # Plata dejada de ganar por vender bajo el precio de lista.
+    discounts: int
+    # Costo y ganancia solo de las ventas con costo conocido; profit = ingresos de esas ventas - cost.
+    cost: int
+    profit: int
+    orders_without_cost: int
 
 
 class DailyPoint(CamelModel):
@@ -291,6 +328,8 @@ class DailyPoint(CamelModel):
     revenue: int
     units: int
     clicks: int
+    # Ganancia de las ventas del día con costo conocido. Puede ser negativa (venta bajo costo).
+    profit: int = 0
 
 
 class ProductSales(CamelModel):
@@ -298,6 +337,9 @@ class ProductSales(CamelModel):
     name: str
     units: int
     revenue: int
+    # Igual que en MetricsTotals: solo ventas con costo conocido.
+    cost: int = 0
+    profit: int = 0
 
 
 class ProductClicks(CamelModel):
@@ -312,6 +354,8 @@ class CategorySales(CamelModel):
     label: str
     units: int
     revenue: int
+    cost: int = 0
+    profit: int = 0
 
 
 class VisitStats(CamelModel):
@@ -329,6 +373,8 @@ class Metrics(CamelModel):
     previous_totals: MetricsTotals
     daily: list[DailyPoint]
     top_products: list[ProductSales]
+    # Productos con costo conocido, ordenados por ganancia.
+    top_profit: list[ProductSales]
     top_clicked: list[ProductClicks]
     by_category: list[CategorySales]
     visits: VisitStats

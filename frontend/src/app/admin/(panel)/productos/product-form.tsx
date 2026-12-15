@@ -9,7 +9,7 @@ import { stockFieldName } from "@/lib/admin/form-data"
 import type { FormState } from "@/lib/admin/form-state"
 import { categoryLabels } from "@/lib/products"
 import { stockOf } from "@/lib/stock"
-import { PRODUCT_CATEGORIES, PRODUCT_TAGS, type Product } from "@/lib/types"
+import { PRODUCT_CATEGORIES, PRODUCT_TAGS, type AdminProduct } from "@/lib/types"
 
 const categoryOptions = PRODUCT_CATEGORIES.map((value) => ({ value, label: categoryLabels[value] }))
 
@@ -24,7 +24,7 @@ export function ProductForm({
   submitLabel,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>
-  product?: Product
+  product?: AdminProduct
   submitLabel: string
 }) {
   const [sizes, setSizes] = useState(product?.sizes ?? [])
@@ -51,6 +51,13 @@ export function ProductForm({
           <TextField name="price" label="Precio (CLP)" inputMode="numeric" defaultValue={product?.price} required />
           <TextField name="compareAtPrice" label="Precio anterior" inputMode="numeric" defaultValue={product?.compareAtPrice ?? ""} hint="Opcional, para ofertas." />
         </div>
+        <TextField
+          name="costPrice"
+          label="Precio de costo (CLP)"
+          inputMode="numeric"
+          defaultValue={product?.costPrice ?? ""}
+          hint="Solo lo ves tú, no sale en la tienda. Sirve para calcular la ganancia de cada venta."
+        />
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-sm font-medium">Etiquetas</span>
           <div className="flex flex-wrap gap-4">
@@ -108,7 +115,7 @@ export function ProductForm({
   )
 }
 
-function StockGrid({ sizes, colors, product }: { sizes: string[]; colors: string[]; product?: Product }) {
+function StockGrid({ sizes, colors, product }: { sizes: string[]; colors: string[]; product?: AdminProduct }) {
   if (sizes.length === 0 || colors.length === 0) {
     return <p className="text-xs text-muted-foreground sm:col-span-2">Agrega tallas y colores para cargar el stock.</p>
   }

@@ -141,3 +141,29 @@ def test_expiry(client: TestClient, admin_headers: dict[str, str]) -> None:
     )
     assert res.json()["expired"] is True
     assert _stock(client) == {"M": 3, "L": 1}
+
+
+def test_complete_with_one_unit_discounted(client: TestClient, admin_headers: dict[str, str]) -> None:
+    _create_product(client, admin_headers)
+    reservation = _reserve(client, admin_headers)
+    url = f"/api/reservations/{reservation['id']}/complete"
+    # De las 2 M, una va a precio costo y la otra a precio normal. La L no viene: va a su precio.
+    one_off = {"itemIndex": 0, "quantity": 1, "unitPrice": 10000}
+    normal = {"itemIndex": 0, "quantity": 1, "unitPrice": 18990}
+
+    assert client.post(url, json={"lines": [one_off, normal]}, headers=admin_headers).status_code == 422
+    assert client.post(url, json={"lines": [normal]}, headers=admin_headers).status_code == 422
+    assert client.get(f"/api/reservations/{reservation['id']}", headers=admin_headers).json()["status"] == "activa"
+
+    one_off["discountReason"] = "Precio costo: mancha en la manga"
+    res = client.post(url, json={"lines": [one_off, normal]}, headers=admin_headers)
+    assert res.status_code == 200, res.text
+
+    orders = client.get("/api/orders", headers=admin_headers).json()
+    summary = sorted((o["size"], o["quantity"], o["unitPrice"], o["listPrice"], o["discountReason"]) for o in orders)
+    assert summary == [
+        ("L", 1, 15000, 15000, ""),
+        ("M", 1, 10000, 18990, "Precio costo: mancha en la manga"),
+        ("M", 1, 18990, 18990, ""),
+    ]
+    assert _stock(client) == {"M": 3, "L": 1}

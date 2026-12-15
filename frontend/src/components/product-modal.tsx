@@ -26,7 +26,7 @@ export function ProductModal({
 }) {
   return (
     <Dialog open={!!product} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto overscroll-contain sm:max-w-lg sm:gap-4">
         {product && <ProductModalBody key={product.id} product={product} whatsappNumber={whatsappNumber} />}
       </DialogContent>
     </Dialog>
@@ -53,12 +53,12 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>{product.name}</DialogTitle>
+      <DialogHeader className="pr-8">
+        <DialogTitle className="leading-tight">{product.name}</DialogTitle>
         <DialogDescription>{product.description}</DialogDescription>
       </DialogHeader>
 
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg">
+      <div className="relative aspect-[4/5] max-h-[45dvh] w-full shrink-0 overflow-hidden rounded-lg sm:max-h-[60dvh]">
         <Image
           src={product.images[activeImage]}
           alt={product.name}
@@ -69,13 +69,13 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
       </div>
 
       {product.images.length > 1 && (
-        <div className="flex gap-2">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
           {product.images.map((image, index) => (
             <button
               key={image}
               type="button"
               onClick={() => setActiveImage(index)}
-              className={`relative size-14 shrink-0 overflow-hidden rounded-md ring-1 ${
+              className={`relative size-12 shrink-0 sm:size-14 overflow-hidden rounded-md ring-1 ${
                 index === activeImage ? "ring-2 ring-primary" : "ring-foreground/10"
               }`}
             >
@@ -108,7 +108,7 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
               key={s}
               type="button"
               onClick={() => setSize(s)}
-              className={`rounded-md border px-3 py-1 text-sm transition-colors ${
+              className={`min-h-9 min-w-10 rounded-md border px-3 py-1 text-sm transition-colors ${
                 s === size
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-input hover:bg-muted"
@@ -128,7 +128,7 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
               key={c}
               type="button"
               onClick={() => setColor(c)}
-              className={`rounded-md border px-3 py-1 text-sm transition-colors ${
+              className={`min-h-9 rounded-md border px-3 py-1 text-sm transition-colors ${
                 c === color
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-input hover:bg-muted"
@@ -154,6 +154,7 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
         )}
       </p>
 
+      <div className="sticky -bottom-4 -mx-4 -mb-4 border-t bg-popover p-4 sm:static sm:m-0 sm:border-0 sm:p-0">
       <Button
         size="lg"
         className="w-full bg-[#25D366] text-white hover:bg-[#1ebe5a]"
@@ -162,6 +163,7 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
       >
         Consultar por WhatsApp
       </Button>
+      </div>
     </>
   )
 }

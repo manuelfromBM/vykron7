@@ -5,7 +5,7 @@ import { DeleteButton } from "@/components/admin/delete-button"
 import { PageHeader, PageSkeleton } from "@/components/admin/page-header"
 import { createOrder, deleteOrder } from "@/app/admin/actions"
 import { adminFetch } from "@/lib/admin/api"
-import type { Order, Product } from "@/lib/types"
+import type { AdminProduct, Order } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
 import { OrderForm } from "./order-form"
 
@@ -29,7 +29,7 @@ export default function OrdersPage() {
 }
 
 async function NewOrder() {
-  const products = await adminFetch<Product[]>("/products")
+  const products = await adminFetch<AdminProduct[]>("/admin/products")
   if (products.length === 0) {
     return (
       <p className="py-8 text-center text-muted-foreground">
@@ -65,12 +65,22 @@ async function OrderList() {
                   {[order.size, order.color, order.customerName].filter(Boolean).join(" · ")}
                   {order.note && ` — ${order.note}`}
                 </p>
+                <OrderDiscount order={order} />
               </div>
               <span className="text-xs text-muted-foreground">
                 {/* La API devuelve fecha UTC sin zona horaria (SQLite). */}
                 {dateFormatter.format(new Date(`${order.soldAt}Z`))}
               </span>
-              <span className="text-sm font-medium tabular-nums">{formatPrice(order.quantity * order.unitPrice)}</span>
+              <div className="text-right">
+                <p className="text-sm font-medium tabular-nums">{formatPrice(order.quantity * order.unitPrice)}</p>
+                {order.unitCost !== null && (
+                  <p
+                    className={`text-xs tabular-nums ${order.unitPrice < order.unitCost ? "text-destructive" : "text-muted-foreground"}`}
+                  >
+                    Ganancia {formatPrice(order.quantity * (order.unitPrice - order.unitCost))}
+                  </p>
+                )}
+              </div>
               <DeleteButton
                 action={deleteOrder.bind(null, order.id)}
                 confirmMessage={`¿Eliminar la venta de ${order.productName}?`}
@@ -80,5 +90,18 @@ async function OrderList() {
         </ul>
       )}
     </section>
+  )
+}
+
+function OrderDiscount({ order }: { order: Order }) {
+  if (order.listPrice === null || order.unitPrice >= order.listPrice) return null
+  const discount = (order.listPrice - order.unitPrice) * order.quantity
+  return (
+    <p className="mt-1 text-xs">
+      <span className="font-medium text-amber-700 dark:text-amber-400">
+        −{formatPrice(discount)} bajo lista ({formatPrice(order.listPrice)} c/u)
+      </span>
+      {order.discountReason && <span className="text-muted-foreground"> · {order.discountReason}</span>}
+    </p>
   )
 }

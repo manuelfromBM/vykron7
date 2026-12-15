@@ -6,7 +6,7 @@ import { formatInteger, formatPrice, pluralize } from "@/components/dashboard/fo
 import { Ranking } from "@/components/dashboard/ranking"
 import { StatTile } from "@/components/dashboard/stat-tile"
 import { adminFetch } from "@/lib/admin/api"
-import type { Metrics } from "@/lib/types"
+import type { Metrics, MetricsTotals } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const PERIODS = [7, 30, 90] as const
@@ -90,6 +90,26 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           previous={conversion(previousTotals)}
           hint="Pedidos por cada consulta de WhatsApp"
         />
+        <StatTile
+          label="Ganancia"
+          value={formatPrice(totals.profit)}
+          current={totals.profit}
+          previous={previousTotals.profit}
+          hint={withoutCostHint(totals)}
+        />
+        <StatTile
+          label="Margen"
+          value={`${margin(totals)}%`}
+          current={margin(totals)}
+          previous={margin(previousTotals)}
+          hint="Ganancia sobre lo vendido, en ventas con costo cargado"
+        />
+        {/* Sin comparación: el indicador marcaría en verde un aumento de descuentos. */}
+        <StatTile
+          label="Descuentos"
+          value={formatPrice(totals.discounts)}
+          hint="Lo que se dejó de cobrar al vender bajo el precio de lista"
+        />
       </div>
 
       {metrics.visits && (
@@ -112,6 +132,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
 
       <Panel title="Ingresos por día">
         <DailyChart daily={metrics.daily} />
+      </Panel>
+
+      <Panel title="Ganancia por día" description="Solo ventas con precio de costo cargado; en rojo, días con pérdida">
+        <DailyChart daily={metrics.daily} metric="profit" />
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -143,19 +167,36 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
         </Panel>
       </div>
 
-      <Panel title="Ventas por categoría" description="Por ingresos">
-        <Ranking
-          label="Ventas por categoría"
-          empty="Sin ventas en este periodo."
-          rows={(totals.orders ? metrics.byCategory : []).map((c) => ({
-            key: c.category,
-            label: c.label,
-            value: c.revenue,
-            valueLabel: formatPrice(c.revenue),
-            detail: pluralize(c.units, "unidad", "unidades"),
-          }))}
-        />
-      </Panel>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Productos con más ganancia" description="Solo ventas con precio de costo cargado">
+          <Ranking
+            label="Productos con más ganancia"
+            empty="Sin ventas con costo cargado en este periodo."
+            rows={metrics.topProfit.map((p) => ({
+              key: p.productId ?? `eliminado-${p.name}`,
+              label: p.productId ? p.name : `${p.name} (eliminado)`,
+              value: p.profit,
+              valueLabel: formatPrice(p.profit),
+              detail: `Margen ${margin(p)}% · ${pluralize(p.units, "unidad", "unidades")}`,
+            }))}
+          />
+        </Panel>
+        <Panel title="Ventas por categoría" description="Por ingresos">
+          <Ranking
+            label="Ventas por categoría"
+            empty="Sin ventas en este periodo."
+            rows={(totals.orders ? metrics.byCategory : []).map((c) => ({
+              key: c.category,
+              label: c.label,
+              value: c.revenue,
+              valueLabel: formatPrice(c.revenue),
+              detail: c.cost + c.profit > 0
+                ? `${pluralize(c.units, "unidad", "unidades")} · ganancia ${formatPrice(c.profit)} (${margin(c)}%)`
+                : pluralize(c.units, "unidad", "unidades"),
+            }))}
+          />
+        </Panel>
+      </div>
     </div>
   )
 }
@@ -170,4 +211,16 @@ function Panel({ title, description, children }: { title: string; description?: 
       {children}
     </section>
   )
+}
+
+/** Porcentaje de ganancia sobre los ingresos de las ventas con costo conocido. */
+function margin({ profit, cost }: { profit: number; cost: number }): number {
+  const revenueWithCost = profit + cost
+  return revenueWithCost > 0 ? Math.round((profit / revenueWithCost) * 100) : 0
+}
+
+function withoutCostHint(totals: MetricsTotals): string | undefined {
+  const count = totals.ordersWithoutCost
+  if (count === 0) return undefined
+  return `${count === 1 ? "1 venta no cuenta" : `${count} ventas no cuentan`}: su producto no tenía precio de costo`
 }

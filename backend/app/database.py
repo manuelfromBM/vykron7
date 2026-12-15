@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from sqlite3 import Connection as SQLiteConnection
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -35,6 +35,31 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 class Base(DeclarativeBase):
     pass
+
+
+# Columnas agregadas después de que la tabla ya existía en producción. create_all no altera
+# tablas existentes, así que se agregan aquí. Solo columnas nullable o con default.
+_ADDED_COLUMNS: dict[str, dict[str, str]] = {
+    "products": {"cost_price": "INTEGER"},
+    "orders": {
+        "list_price": "INTEGER",
+        "discount_reason": "TEXT NOT NULL DEFAULT ''",
+        "unit_cost": "INTEGER",
+    },
+}
+
+
+def upgrade_schema(target: Engine) -> None:
+    """Agrega las columnas nuevas que falten. Idempotente: no toca las que ya existen."""
+    inspector = inspect(target)
+    with target.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            if not inspector.has_table(table):
+                continue
+            existing = {column["name"] for column in inspector.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
 
 def get_db() -> Iterator[Session]:

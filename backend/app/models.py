@@ -15,6 +15,8 @@ class Product(Base):
     category: Mapped[str] = mapped_column(String(50), index=True)
     price: Mapped[int] = mapped_column(Integer, index=True)
     compare_at_price: Mapped[int | None] = mapped_column(Integer)
+    # Lo que costó la prenda. Solo lo ve el admin; None = no se ha cargado.
+    cost_price: Mapped[int | None] = mapped_column(Integer)
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     sizes: Mapped[list[str]] = mapped_column(JSON, default=list)
     colors: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -104,6 +106,13 @@ class Order(Base):
     color: Mapped[str] = mapped_column(String(50), default="")
     quantity: Mapped[int] = mapped_column(Integer)
     unit_price: Mapped[int] = mapped_column(Integer)
+    # Precio del producto al momento de la venta. Si unit_price es menor, la diferencia es descuento.
+    # None en ventas anteriores a este campo: se asume que se vendieron a precio de lista.
+    list_price: Mapped[int | None] = mapped_column(Integer)
+    # Glosa de por qué se vendió bajo el precio de lista (ej. "a precio costo por falla en costura").
+    discount_reason: Mapped[str] = mapped_column(Text, default="")
+    # Costo unitario copiado del producto al vender. None = costo desconocido (no entra en la ganancia).
+    unit_cost: Mapped[int | None] = mapped_column(Integer)
     customer_name: Mapped[str] = mapped_column(String(100), default="")
     note: Mapped[str] = mapped_column(Text, default="")
     sold_at: Mapped[datetime] = mapped_column(DateTime, index=True)

@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft, CheckCircle2, XCircle } from "lucide-react"
+import { ArrowLeft, XCircle } from "lucide-react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { DeleteButton } from "@/components/admin/delete-button"
 import { PageHeader, PageSkeleton } from "@/components/admin/page-header"
@@ -18,7 +18,8 @@ import {
 import { adminFetch } from "@/lib/admin/api"
 import { ApiError } from "@/lib/api/client"
 import { formatDay, formatTimestamp, reservationPath, reservationState } from "@/lib/reservations"
-import type { Reservation } from "@/lib/types"
+import type { AdminProduct, Reservation } from "@/lib/types"
+import { CompleteSaleForm } from "../complete-sale-form"
 import { EditReservationForm } from "../edit-reservation-form"
 import { ShareLink } from "../share-link"
 
@@ -47,6 +48,12 @@ async function ReservationDetail({ params, searchParams }: PageProps<"/admin/res
 
   const state = reservationState(reservation)
   const active = reservation.status === "activa"
+  // Costos para mostrar la ganancia al rebajar; solo hacen falta si todavía se puede vender.
+  const costs: Record<string, number | null> = active
+    ? Object.fromEntries(
+        (await adminFetch<AdminProduct[]>("/admin/products")).map((p) => [p.id, p.costPrice]),
+      )
+    : {}
 
   return (
     <>
@@ -68,7 +75,7 @@ async function ReservationDetail({ params, searchParams }: PageProps<"/admin/res
         {active && (
           <section className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
             <div>
-              <h2 className="font-semibold">Acciones</h2>
+              <h2 className="font-semibold">Pasar a venta</h2>
               <p className="text-sm text-muted-foreground">
                 {reservation.expired
                   ? `Venció el ${formatDay(reservation.expiresOn!)}. Las unidades siguen apartadas hasta que la canceles.`
@@ -77,16 +84,12 @@ async function ReservationDetail({ params, searchParams }: PageProps<"/admin/res
                     : "Sin fecha límite."}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <ConfirmButton
-                action={completeReservation.bind(null, reservation.id)}
-                confirmMessage="¿Pasar a venta? Se registrará una venta por cada producto en Pedidos."
-                pendingLabel="Registrando…"
-                variant="default"
-              >
-                <CheckCircle2 data-icon="inline-start" />
-                Pasar a venta
-              </ConfirmButton>
+            <CompleteSaleForm
+              items={reservation.items}
+              costs={costs}
+              action={completeReservation.bind(null, reservation.id)}
+            />
+            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
               <ConfirmButton
                 action={cancelReservation.bind(null, reservation.id)}
                 confirmMessage="¿Cancelar la reserva? Las unidades vuelven al stock."

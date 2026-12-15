@@ -39,6 +39,13 @@ def create_order(payload: OrderCreate, db: DbSession) -> OrderRead:
     product = db.get(Product, payload.product_id)
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
+    unit_price = product.price if payload.unit_price is None else payload.unit_price
+    discount_reason = payload.discount_reason.strip()
+    if unit_price < product.price and not discount_reason:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "El precio es menor al del producto: indica el motivo del descuento",
+        )
     order = Order(
         product_id=product.id,
         product_name=product.name,
@@ -46,7 +53,11 @@ def create_order(payload: OrderCreate, db: DbSession) -> OrderRead:
         size=payload.size,
         color=payload.color,
         quantity=payload.quantity,
-        unit_price=product.price if payload.unit_price is None else payload.unit_price,
+        unit_price=unit_price,
+        list_price=product.price,
+        # Sin descuento la glosa no aplica; se descarta para no confundir en el listado.
+        discount_reason=discount_reason if unit_price < product.price else "",
+        unit_cost=product.cost_price,
         customer_name=payload.customer_name,
         note=payload.note,
         sold_at=_sold_at(payload),

@@ -6,7 +6,7 @@ import { PageHeader, PageSkeleton } from "@/components/admin/page-header"
 import { deleteProduct, updateProduct } from "@/app/admin/actions"
 import { adminFetch } from "@/lib/admin/api"
 import { ApiError } from "@/lib/api/client"
-import type { Product } from "@/lib/types"
+import type { AdminProduct } from "@/lib/types"
 import { ProductForm } from "../product-form"
 
 export const metadata: Metadata = { title: "Editar producto" }
@@ -23,9 +23,9 @@ async function EditProduct({ params, searchParams }: PageProps<"/admin/productos
   const { id } = await params
   const { creado } = await searchParams
 
-  let product: Product
+  let product: AdminProduct
   try {
-    product = await adminFetch<Product>(`/products/${encodeURIComponent(id)}`)
+    product = await adminFetch<AdminProduct>(`/admin/products/${encodeURIComponent(id)}`)
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound()
     throw error

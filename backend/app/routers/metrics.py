@@ -61,14 +61,27 @@ def _visit_stats(db: Session) -> VisitStats:
     )
 
 
+def _discount(order: Order) -> int:
+    # Ventas sin list_price (anteriores al campo) cuentan como vendidas a precio de lista.
+    if order.list_price is None or order.unit_price >= order.list_price:
+        return 0
+    return (order.list_price - order.unit_price) * order.quantity
+
+
 def _totals(orders: list[Order], clicks: int) -> MetricsTotals:
     revenue = sum(o.quantity * o.unit_price for o in orders)
+    with_cost = [o for o in orders if o.unit_cost is not None]
+    cost = sum(o.quantity * (o.unit_cost or 0) for o in with_cost)
     return MetricsTotals(
         revenue=revenue,
         orders=len(orders),
         units=sum(o.quantity for o in orders),
         whatsapp_clicks=clicks,
         average_order_value=round(revenue / len(orders)) if orders else 0,
+        discounts=sum(_discount(o) for o in orders),
+        cost=cost,
+        profit=sum(o.quantity * o.unit_price for o in with_cost) - cost,
+        orders_without_cost=len(orders) - len(with_cost),
     )
 
 
@@ -122,9 +135,18 @@ def get_metrics(db: DbSession, days: Annotated[int, Query(ge=1, le=365)] = 30) -
         sales.units += order.quantity
         sales.revenue += amount
 
-        if order.category in category_sales:
-            category_sales[order.category].units += order.quantity
-            category_sales[order.category].revenue += amount
+        category = category_sales.get(order.category)
+        if category is not None:
+            category.units += order.quantity
+            category.revenue += amount
+
+        if order.unit_cost is not None:
+            cost = order.quantity * order.unit_cost
+            point.profit += amount - cost
+            for bucket in (sales, category):
+                if bucket is not None:
+                    bucket.cost += cost
+                    bucket.profit += amount - cost
 
     clicks_by_product: dict[str, int] = defaultdict(int)
     for click in clicks:
@@ -147,6 +169,10 @@ def get_metrics(db: DbSession, days: Annotated[int, Query(ge=1, le=365)] = 30) -
         previous_totals=_totals(previous_orders, previous_clicks or 0),
         daily=list(daily.values()),
         top_products=sorted(product_sales.values(), key=lambda s: (-s.units, -s.revenue))[:_TOP_LIMIT],
+        top_profit=sorted(
+            (s for s in product_sales.values() if s.cost > 0 or s.profit != 0),
+            key=lambda s: (-s.profit, -s.units),
+        )[:_TOP_LIMIT],
         top_clicked=sorted(top_clicked, key=lambda c: -c.clicks)[:_TOP_LIMIT],
         by_category=sorted(category_sales.values(), key=lambda c: -c.revenue),
         visits=_visit_stats(db),

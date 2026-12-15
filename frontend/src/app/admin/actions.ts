@@ -19,6 +19,7 @@ import {
   type Reservation,
   type ReservationInput,
   type ReservationItemInput,
+  type ReservationSaleLine,
   type ReservationUpdate,
   type SiteSettings,
   type StockItem,
@@ -107,6 +108,10 @@ function parseProduct(formData: FormData): ProductInput | string {
   if (price === null || Number.isNaN(price)) return "El precio debe ser un número entero."
   const compareAtPrice = optionalInt(formData, "compareAtPrice")
   if (Number.isNaN(compareAtPrice)) return "El precio anterior debe ser un número entero."
+  const costPrice = optionalInt(formData, "costPrice")
+  if (Number.isNaN(costPrice) || (costPrice !== null && costPrice < 0)) {
+    return "El precio de costo debe ser un número entero."
+  }
 
   const stock: StockItem[] = []
   for (const key of formData.keys()) {
@@ -122,6 +127,7 @@ function parseProduct(formData: FormData): ProductInput | string {
     category,
     price,
     compareAtPrice,
+    costPrice,
     tags: formData.getAll("tags").filter((tag): tag is ProductTag => typeof tag === "string" && isTag(tag)),
     sizes: list(formData, "sizes"),
     colors: list(formData, "colors"),
@@ -277,6 +283,7 @@ export async function createOrder(_prev: FormState, formData: FormData): Promise
     color: text(formData, "color"),
     quantity,
     unitPrice,
+    discountReason: text(formData, "discountReason"),
     customerName: text(formData, "customerName"),
     note: text(formData, "note"),
     soldOn: text(formData, "soldOn") || null,
@@ -383,9 +390,21 @@ export async function cancelReservation(reservationId: number): Promise<void> {
   refresh()
 }
 
-export async function completeReservation(reservationId: number): Promise<void> {
-  await adminFetch(`/reservations/${reservationId}/complete`, { method: "POST" })
+/** Los productos sin líneas se venden completos al precio de la reserva. */
+export async function completeReservation(
+  reservationId: number,
+  lines: ReservationSaleLine[],
+): Promise<FormState> {
+  try {
+    await adminFetch(`/reservations/${reservationId}/complete`, {
+      method: "POST",
+      body: JSON.stringify({ lines }),
+    })
+  } catch (error) {
+    return errorState(error)
+  }
   refresh()
+  return { status: "success", message: "Venta registrada." }
 }
 
 export async function deleteReservation(reservationId: number): Promise<void> {

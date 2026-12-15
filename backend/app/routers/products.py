@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models import Product
 from app.schemas import (
     CATEGORY_LABELS,
+    AdminProductRead,
     Category,
     ProductCategory,
     ProductCreate,
@@ -73,26 +74,38 @@ def get_product(product_id: str, db: DbSession) -> ProductRead:
     return ProductRead.model_validate(_get_or_404(db, product_id))
 
 
+@router.get("/admin/products", dependencies=[Depends(require_admin)])
+def list_admin_products(db: DbSession) -> list[AdminProductRead]:
+    """Igual que /products pero con el precio de costo, que no debe salir en la tienda."""
+    products = db.scalars(select(Product).order_by(Product.created_at, Product.id))
+    return [AdminProductRead.model_validate(p) for p in products]
+
+
+@router.get("/admin/products/{product_id}", dependencies=[Depends(require_admin)])
+def get_admin_product(product_id: str, db: DbSession) -> AdminProductRead:
+    return AdminProductRead.model_validate(_get_or_404(db, product_id))
+
+
 @router.post("/products", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
-def create_product(payload: ProductCreate, db: DbSession) -> ProductRead:
+def create_product(payload: ProductCreate, db: DbSession) -> AdminProductRead:
     if db.get(Product, payload.id) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un producto con ese id")
     product = Product(**payload.model_dump(exclude={"stock"}))
     sync_stock(product, payload.stock)
     db.add(product)
     db.commit()
-    return ProductRead.model_validate(product)
+    return AdminProductRead.model_validate(product)
 
 
 @router.patch("/products/{product_id}", dependencies=[Depends(require_admin)])
-def update_product(product_id: str, payload: ProductUpdate, db: DbSession) -> ProductRead:
+def update_product(product_id: str, payload: ProductUpdate, db: DbSession) -> AdminProductRead:
     product = _get_or_404(db, product_id)
     for field, value in payload.model_dump(exclude_unset=True, exclude={"stock"}).items():
         setattr(product, field, value)
     if payload.model_fields_set & {"sizes", "colors", "stock"}:
         sync_stock(product, payload.stock)
     db.commit()
-    return ProductRead.model_validate(product)
+    return AdminProductRead.model_validate(product)
 
 
 @router.delete(

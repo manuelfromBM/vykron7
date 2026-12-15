@@ -10,7 +10,7 @@ from app.timeutils import local_midnight_utc, today_local
 
 def test_orders_and_metrics_require_auth(client: TestClient) -> None:
     assert client.get("/api/orders").status_code == 401
-    assert client.post("/api/orders", json={"productId": "gorra-negra"}).status_code == 401
+    assert client.post("/api/orders", json={"productId": "pantalon-jogger-negro"}).status_code == 401
     assert client.get("/api/metrics").status_code == 401
 
 
@@ -57,19 +57,20 @@ def test_metrics(client: TestClient, admin_headers: dict[str, str]) -> None:
         {"productId": "pantalon-cargo-verde", "quantity": 2, "unitPrice": 5000, "soldOn": old},
     ]
     for order in orders:
+        order["discountReason"] = "Precio de prueba"
         assert client.post("/api/orders", json=order, headers=admin_headers).status_code == 201
     for _ in range(2):
         client.post("/api/events/whatsapp-click", json={"productId": "pantalon-cargo-verde"})
     client.post("/api/events/whatsapp-click", json={})
 
     metrics = client.get("/api/metrics", params={"days": 7}, headers=admin_headers).json()
-    assert metrics["totals"] == {
+    assert metrics["totals"] | {
         "revenue": 45000,
         "orders": 3,
         "units": 5,
         "whatsappClicks": 3,
         "averageOrderValue": 15000,
-    }
+    } == metrics["totals"]
     assert metrics["previousTotals"]["revenue"] == 10000
     assert len(metrics["daily"]) == 7
     assert metrics["daily"][-1]["date"] == today_local().isoformat()
@@ -87,7 +88,11 @@ def test_metrics(client: TestClient, admin_headers: dict[str, str]) -> None:
 
 
 def test_deleted_product_keeps_its_sales(client: TestClient, admin_headers: dict[str, str]) -> None:
-    client.post("/api/orders", json={"productId": "pantalon-cargo-verde", "unitPrice": 5000}, headers=admin_headers)
+    client.post(
+        "/api/orders",
+        json={"productId": "pantalon-cargo-verde", "unitPrice": 5000, "discountReason": "Liquidación"},
+        headers=admin_headers,
+    )
     assert client.delete("/api/products/pantalon-cargo-verde", headers=admin_headers).status_code == 204
 
     order = client.get("/api/orders", headers=admin_headers).json()[0]
@@ -116,3 +121,77 @@ def test_home_visits(client: TestClient, admin_headers: dict[str, str]) -> None:
 
     visits = client.get("/api/metrics", headers=admin_headers).json()["visits"]
     assert visits == {"total": 4, "thisMonth": 2, "previousMonth": 1}
+
+
+def test_cost_price_is_admin_only(client: TestClient, admin_headers: dict[str, str]) -> None:
+    res = client.patch("/api/products/pantalon-jogger-negro", json={"costPrice": 4000}, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["costPrice"] == 4000
+    assert "costPrice" not in client.get("/api/products/pantalon-jogger-negro").json()
+    assert all("costPrice" not in p for p in client.get("/api/products").json())
+    assert client.get("/api/admin/products").status_code == 401
+    admin_product = client.get("/api/admin/products/pantalon-jogger-negro", headers=admin_headers).json()
+    assert admin_product["costPrice"] == 4000
+
+
+def test_discount_needs_reason_and_profit(client: TestClient, admin_headers: dict[str, str]) -> None:
+    client.patch("/api/products/pantalon-jogger-negro", json={"costPrice": 4000}, headers=admin_headers)
+    price = client.get("/api/products/pantalon-jogger-negro").json()["price"]
+
+    below = {"productId": "pantalon-jogger-negro", "quantity": 2, "unitPrice": 4000}
+    res = client.post("/api/orders", json=below, headers=admin_headers)
+    assert res.status_code == 422
+    assert "motivo" in res.json()["detail"]
+
+    res = client.post(
+        "/api/orders", json=below | {"discountReason": "  A precio costo, cliente frecuente "}, headers=admin_headers
+    )
+    assert res.status_code == 201
+    order = res.json()
+    assert order["listPrice"] == price
+    assert order["unitCost"] == 4000
+    assert order["discountReason"] == "A precio costo, cliente frecuente"
+
+    # A precio de lista la glosa se descarta.
+    res = client.post(
+        "/api/orders", json={"productId": "pantalon-jogger-negro", "discountReason": "x"}, headers=admin_headers
+    )
+    assert res.json()["discountReason"] == ""
+
+    # Sin costo cargado no entra en la ganancia.
+    client.post("/api/orders", json={"productId": "pantalon-cargo-verde"}, headers=admin_headers)
+
+    totals = client.get("/api/metrics", params={"days": 1}, headers=admin_headers).json()["totals"]
+    assert totals["discounts"] == (price - 4000) * 2
+    assert totals["cost"] == 4000 * 3
+    assert totals["profit"] == (4000 * 2 + price) - 4000 * 3
+    assert totals["ordersWithoutCost"] == 1
+
+
+def test_profit_by_day_product_and_category(client: TestClient, admin_headers: dict[str, str]) -> None:
+    client.patch("/api/products/pantalon-jogger-negro", json={"costPrice": 4000}, headers=admin_headers)
+    product = client.get("/api/products/pantalon-jogger-negro").json()
+    yesterday = (today_local() - timedelta(days=1)).isoformat()
+    sales = [
+        {"productId": product["id"], "quantity": 2, "unitPrice": 10000, "soldOn": yesterday},
+        # Bajo costo: ganancia negativa.
+        {"productId": product["id"], "quantity": 1, "unitPrice": 3000, "discountReason": "Falla"},
+        # Sin costo cargado: no suma ganancia.
+        {"productId": "pantalon-cargo-verde", "quantity": 1, "unitPrice": 5000, "discountReason": "x"},
+    ]
+    for sale in sales:
+        sale.setdefault("discountReason", "Precio de prueba")
+        assert client.post("/api/orders", json=sale, headers=admin_headers).status_code == 201
+
+    metrics = client.get("/api/metrics", params={"days": 7}, headers=admin_headers).json()
+    assert metrics["daily"][-2]["profit"] == 2 * (10000 - 4000)
+    assert metrics["daily"][-1]["profit"] == 3000 - 4000
+
+    [top] = metrics["topProfit"]
+    assert top["productId"] == product["id"]
+    assert top["cost"] == 4000 * 3
+    assert top["profit"] == 12000 - 1000
+
+    by_category = {c["category"]: c for c in metrics["byCategory"]}
+    assert by_category[product["category"]]["profit"] == 11000
+    assert by_category[product["category"]]["cost"] == 12000

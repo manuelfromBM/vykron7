@@ -28,7 +28,12 @@ export type Product = {
   stock: StockItem[]
 }
 
-export type ProductInput = Omit<Product, "id">
+/** Producto como lo ve el admin (/admin/products): incluye el costo, que no sale en la tienda. */
+export type AdminProduct = Product & {
+  costPrice: number | null
+}
+
+export type ProductInput = Omit<AdminProduct, "id">
 
 export type SiteSettings = {
   brandName: string
@@ -92,6 +97,12 @@ export type Order = {
   color: string
   quantity: number
   unitPrice: number
+  /** Precio del producto al vender; null en ventas antiguas (se asume sin descuento). */
+  listPrice: number | null
+  /** Motivo de vender bajo el precio de lista. */
+  discountReason: string
+  /** Costo unitario al vender; null si el producto no tenía costo cargado. */
+  unitCost: number | null
   customerName: string
   note: string
   soldAt: string
@@ -103,6 +114,7 @@ export type OrderInput = {
   color: string
   quantity: number
   unitPrice: number | null
+  discountReason: string
   customerName: string
   note: string
   soldOn: string | null
@@ -161,12 +173,38 @@ export type ReservationInput = {
 
 export type ReservationUpdate = Omit<ReservationInput, "items">
 
+/** Unidades de un producto de la reserva vendidas a un mismo precio (POST /reservations/{id}/complete). */
+export type ReservationSaleLine = {
+  /** Posición del producto en reservation.items. */
+  itemIndex: number
+  quantity: number
+  unitPrice: number
+  /** Obligatorio si unitPrice queda bajo el precio de la reserva. */
+  discountReason: string
+}
+
 export type MetricsTotals = {
   revenue: number
   orders: number
   units: number
   whatsappClicks: number
   averageOrderValue: number
+  /** Plata dejada de ganar por vender bajo el precio de lista. */
+  discounts: number
+  /** Costo y ganancia solo de las ventas con costo conocido. */
+  cost: number
+  profit: number
+  ordersWithoutCost: number
+}
+
+/** cost y profit cuentan solo las ventas con costo conocido. */
+export type ProductSales = {
+  productId: string | null
+  name: string
+  units: number
+  revenue: number
+  cost: number
+  profit: number
 }
 
 export type Metrics = {
@@ -174,10 +212,13 @@ export type Metrics = {
   since: string
   totals: MetricsTotals
   previousTotals: MetricsTotals
-  daily: { date: string; revenue: number; units: number; clicks: number }[]
-  topProducts: { productId: string | null; name: string; units: number; revenue: number }[]
+  /** profit: solo ventas con costo conocido; puede ser negativa. */
+  daily: { date: string; revenue: number; units: number; clicks: number; profit: number }[]
+  topProducts: ProductSales[]
+  /** Productos con costo conocido, ordenados por ganancia. */
+  topProfit: ProductSales[]
   topClicked: { productId: string; name: string; clicks: number; units: number }[]
-  byCategory: { category: string; label: string; units: number; revenue: number }[]
+  byCategory: { category: string; label: string; units: number; revenue: number; cost: number; profit: number }[]
   /** Cargas del home; los meses son calendario, independientes del periodo elegido. */
   visits?: { total: number; thisMonth: number; previousMonth: number }
 }

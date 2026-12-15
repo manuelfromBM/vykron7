@@ -9,7 +9,9 @@ from app.database import get_db
 from app.models import Order, Product, Reservation, ReservationItem
 from app.schemas import (
     PublicReservation,
+    ReservationComplete,
     ReservationCreate,
+    ReservationSaleLine,
     ReservationItemRead,
     ReservationRead,
     ReservationUpdate,
@@ -145,13 +147,51 @@ def cancel_reservation(reservation_id: int, db: DbSession) -> ReservationRead:
     return _read(reservation)
 
 
+def _sale_lines(reservation: Reservation, payload: ReservationComplete) -> list[ReservationSaleLine]:
+    """Valida las líneas pedidas y completa los productos que no vienen con su precio de reserva."""
+    items = reservation.items
+    by_item: dict[int, list[ReservationSaleLine]] = {}
+    for line in payload.lines:
+        if line.item_index >= len(items):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Producto de la reserva inválido")
+        item = items[line.item_index]
+        reason = line.discount_reason.strip()
+        if line.unit_price < item.unit_price and not reason:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"{item.product_name}: indica el motivo de vender bajo {item.unit_price}",
+            )
+        # Sin rebaja la glosa no aplica.
+        line = line.model_copy(update={"discount_reason": reason if line.unit_price < item.unit_price else ""})
+        by_item.setdefault(line.item_index, []).append(line)
+
+    result: list[ReservationSaleLine] = []
+    for index, item in enumerate(items):
+        lines = by_item.get(index)
+        if lines is None:
+            result.append(ReservationSaleLine(item_index=index, quantity=item.quantity, unit_price=item.unit_price))
+            continue
+        if sum(line.quantity for line in lines) != item.quantity:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"{item.product_name}: las unidades vendidas deben sumar {item.quantity}",
+            )
+        result.extend(lines)
+    return result
+
+
 @router.post("/{reservation_id}/complete")
-def complete_reservation(reservation_id: int, db: DbSession) -> ReservationRead:
-    """Registra una venta por producto. El stock ya se descontó al reservar, así que no se vuelve a tocar."""
+def complete_reservation(
+    reservation_id: int, db: DbSession, payload: ReservationComplete | None = None
+) -> ReservationRead:
+    """Registra las ventas. Cada unidad puede ir a otro precio con su motivo; el stock ya se descontó al reservar."""
     reservation = _get_or_404(db, reservation_id)
     _require_active(reservation)
+    lines = _sale_lines(reservation, payload or ReservationComplete())
     now = utc_now()
-    for item in reservation.items:
+    for line in lines:
+        item = reservation.items[line.item_index]
+        product = db.get(Product, item.product_id) if item.product_id else None
         db.add(
             Order(
                 product_id=item.product_id,
@@ -159,8 +199,12 @@ def complete_reservation(reservation_id: int, db: DbSession) -> ReservationRead:
                 category=item.category,
                 size=item.size,
                 color=item.color,
-                quantity=item.quantity,
-                unit_price=item.unit_price,
+                quantity=line.quantity,
+                unit_price=line.unit_price,
+                # El precio acordado en la reserva es el de lista; lo que baje de ahí es descuento.
+                list_price=item.unit_price,
+                discount_reason=line.discount_reason,
+                unit_cost=product.cost_price if product else None,
                 customer_name=reservation.customer_name,
                 note=f"Reserva #{reservation.id}",
                 sold_at=now,
