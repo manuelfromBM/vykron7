@@ -68,7 +68,8 @@ export async function logout(): Promise<void> {
 // --- Configuración del sitio -------------------------------------------------
 
 export async function saveSiteSettings(_prev: FormState, formData: FormData): Promise<FormState> {
-  const payload: SiteSettings = {
+  // Sin showSoldOut: el backend conserva el valor guardado (se cambia desde Productos).
+  const payload: Omit<SiteSettings, "showSoldOut"> = {
     brandName: text(formData, "brandName"),
     tagline: text(formData, "tagline"),
     description: text(formData, "description"),
@@ -91,6 +92,14 @@ export async function saveSiteSettings(_prev: FormState, formData: FormData): Pr
 }
 
 // --- Productos ---------------------------------------------------------------
+
+/** Muestra u oculta en el catálogo público los productos sin stock. */
+export async function setShowSoldOut(showSoldOut: boolean): Promise<void> {
+  const site = await adminFetch<SiteSettings>("/site")
+  await adminFetch<SiteSettings>("/site", { method: "PUT", body: JSON.stringify({ ...site, showSoldOut }) })
+  updateTag(CACHE_TAGS.site)
+  refresh()
+}
 
 function isCategory(value: string): value is ProductCategory {
   return (PRODUCT_CATEGORIES as readonly string[]).includes(value)
@@ -293,12 +302,15 @@ export async function createOrder(_prev: FormState, formData: FormData): Promise
   } catch (error) {
     return errorState(error)
   }
+  // La venta descuenta stock: el catálogo debe reflejarlo (etiquetas y agotados).
+  updateTag(CACHE_TAGS.products)
   refresh()
   return { status: "success", message: "Venta registrada." }
 }
 
 export async function deleteOrder(orderId: number): Promise<void> {
   await adminFetch(`/orders/${orderId}`, { method: "DELETE" })
+  updateTag(CACHE_TAGS.products)
   refresh()
 }
 

@@ -93,6 +93,20 @@ def test_site_settings(client: TestClient, admin_headers: dict[str, str]) -> Non
     assert client.put("/api/site", json=bad, headers=admin_headers).status_code == 422
 
 
+def test_show_sold_out_setting(client: TestClient, admin_headers: dict[str, str]) -> None:
+    site = client.get("/api/site").json()
+    assert site["showSoldOut"] is True
+
+    res = client.put("/api/site", json={**site, "showSoldOut": False}, headers=admin_headers)
+    assert res.status_code == 200
+    assert client.get("/api/site").json()["showSoldOut"] is False
+
+    # El formulario de datos del sitio no manda el campo: debe conservarse.
+    without_flag = {key: value for key, value in site.items() if key != "showSoldOut"}
+    assert client.put("/api/site", json=without_flag, headers=admin_headers).status_code == 200
+    assert client.get("/api/site").json()["showSoldOut"] is False
+
+
 def test_testimonials_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
     assert len(client.get("/api/testimonials").json()) == 3
     new = {"name": "Ana", "text": "Buenísimo", "avatar": "https://picsum.photos/seed/ana/120/120"}

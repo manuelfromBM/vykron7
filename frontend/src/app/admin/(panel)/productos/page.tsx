@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button"
 import { adminFetch } from "@/lib/admin/api"
 import { categoryLabels } from "@/lib/products"
 import { totalStock } from "@/lib/stock"
-import type { Product } from "@/lib/types"
+import type { Product, SiteSettings } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
+import { SoldOutToggle } from "./sold-out-toggle"
 
 export const metadata: Metadata = { title: "Productos" }
 
@@ -34,11 +35,25 @@ export default function ProductsPage() {
 }
 
 async function ProductList() {
-  const products = await adminFetch<Product[]>("/products")
-  if (products.length === 0) {
-    return <p className="py-12 text-center text-muted-foreground">Aún no hay productos.</p>
-  }
+  const [products, site] = await Promise.all([
+    adminFetch<Product[]>("/products"),
+    adminFetch<SiteSettings>("/site"),
+  ])
+  const soldOutCount = products.filter((product) => totalStock(product) === 0).length
 
+  return (
+    <div className="flex flex-col gap-4">
+      <SoldOutToggle showSoldOut={site.showSoldOut} soldOutCount={soldOutCount} />
+      {products.length === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">Aún no hay productos.</p>
+      ) : (
+        <ProductRows products={products} />
+      )}
+    </div>
+  )
+}
+
+function ProductRows({ products }: { products: Product[] }) {
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       {products.map((product) => (

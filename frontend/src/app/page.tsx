@@ -14,6 +14,7 @@ import { Faq } from "@/components/sections/faq"
 import { Newsletter } from "@/components/sections/newsletter"
 import { Footer } from "@/components/sections/footer"
 import { getFaqs, getProducts, getSiteSettings, getTestimonials } from "@/lib/api/public"
+import { totalStock } from "@/lib/stock"
 
 export default async function Home() {
   const [site, products, testimonials, faqs] = await Promise.all([
@@ -22,6 +23,7 @@ export default async function Home() {
     getTestimonials(),
     getFaqs(),
   ])
+  const catalogProducts = site.showSoldOut ? products : products.filter((product) => totalStock(product) > 0)
 
   return (
     <div className="flex flex-1 flex-col">
@@ -29,7 +31,7 @@ export default async function Home() {
       <SiteHeader site={site} />
       <main className="flex-1">
         <Hero site={site} />
-        <Catalog products={products} whatsappNumber={site.whatsappNumber} />
+        <Catalog products={catalogProducts} whatsappNumber={site.whatsappNumber} />
         <HowToBuy />
         <SizeGuide />
         <ShippingPayments />

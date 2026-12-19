@@ -1,15 +1,9 @@
 import Image from "next/image"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ProductStatusBadges, SoldOutBand } from "@/components/product-status-badges"
 import { totalStock } from "@/lib/stock"
-import type { Product, ProductTag } from "@/lib/types"
+import type { Product } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
-
-const tagVariant: Record<ProductTag, "default" | "secondary" | "destructive"> = {
-  Nuevo: "default",
-  "Últimas unidades": "destructive",
-  Oferta: "secondary",
-}
 
 export function ProductCard({
   product,
@@ -33,16 +27,8 @@ export function ProductCard({
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
           className={`object-cover transition-transform duration-300 group-hover:scale-105 ${soldOut ? "opacity-60 grayscale" : ""}`}
         />
-        {(soldOut || product.tags.length > 0) && (
-          <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-            {soldOut && <Badge variant="outline" className="bg-background/90">Agotado</Badge>}
-            {product.tags.map((tag) => (
-              <Badge key={tag} variant={tagVariant[tag]}>
-                {tag}
-              </Badge>
-            ))}
-          </div>
-        )}
+        <ProductStatusBadges product={product} />
+        {soldOut && <SoldOutBand />}
       </button>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <button
@@ -61,7 +47,7 @@ export function ProductCard({
           )}
         </div>
         <Button size="sm" variant="outline" className="mt-auto" onClick={() => onSelect(product)}>
-          Ver detalle
+          {soldOut ? "Agotado · Consultar" : "Ver detalle"}
         </Button>
       </div>
     </div>

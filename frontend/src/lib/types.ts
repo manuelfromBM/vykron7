@@ -47,6 +47,8 @@ export type SiteSettings = {
   attentionHours: string
   location: string
   welcomeDiscount: string
+  /** Si es false, el catálogo público oculta los productos sin stock. */
+  showSoldOut: boolean
 }
 
 export type Testimonial = {

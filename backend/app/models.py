@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -70,6 +70,8 @@ class SiteSettings(Base):
     attention_hours: Mapped[str] = mapped_column(String(200))
     location: Mapped[str] = mapped_column(String(200))
     welcome_discount: Mapped[str] = mapped_column(String(100))
+    # Si es False, el catálogo público oculta los productos sin stock en ninguna variante.
+    show_sold_out: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class Testimonial(Base):

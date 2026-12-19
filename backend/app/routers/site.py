@@ -30,7 +30,8 @@ def get_site(db: DbSession) -> SiteSettingsData:
 @router.put("", dependencies=[Depends(require_admin)])
 def update_site(payload: SiteSettingsData, db: DbSession) -> SiteSettingsData:
     site = _get_settings(db)
-    for field, value in payload.model_dump(mode="json").items():
+    # exclude_unset: si el formulario no manda show_sold_out, se conserva el valor guardado.
+    for field, value in payload.model_dump(mode="json", exclude_unset=True).items():
         setattr(site, field, value)
     db.commit()
     return SiteSettingsData.model_validate(site)

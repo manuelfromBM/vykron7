@@ -11,7 +11,9 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { trackWhatsAppClick } from "@/app/actions"
-import { LOW_STOCK_THRESHOLD, stockOf } from "@/lib/stock"
+import { CircleCheck, CircleX, Flame } from "lucide-react"
+import { ProductStatusBadges, SoldOutBand } from "@/components/product-status-badges"
+import { LOW_STOCK_THRESHOLD, stockOf, totalStock } from "@/lib/stock"
 import type { Product } from "@/lib/types"
 import { buildWhatsAppLink, formatPrice, productInquiryMessage } from "@/lib/whatsapp"
 
@@ -40,6 +42,7 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
   const [size, setSize] = useState(firstAvailable?.size ?? product.sizes[0])
   const [color, setColor] = useState(firstAvailable?.color ?? product.colors[0])
   const available = stockOf(product, size, color)
+  const soldOut = totalStock(product) === 0
 
   const whatsappHref = buildWhatsAppLink(
     whatsappNumber,
@@ -64,8 +67,10 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
           alt={product.name}
           fill
           sizes="(min-width: 640px) 32rem, 100vw"
-          className="object-cover"
+          className={`object-cover ${soldOut ? "opacity-60 grayscale" : ""}`}
         />
+        <ProductStatusBadges product={product} />
+        {soldOut && <SoldOutBand />}
       </div>
 
       {product.images.length > 1 && (
@@ -140,19 +145,27 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
         </div>
       </div>
 
-      <p role="status" className="text-sm">
+      <div role="status">
         {available === 0 ? (
-          <span className="text-muted-foreground">
-            Agotado en {size} / {color}. Escríbenos y te avisamos cuando vuelva.
-          </span>
+          <p className="flex items-start gap-2 rounded-lg border border-neutral-300 bg-neutral-100 px-3 py-2.5 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200">
+            <CircleX className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <strong className="font-bold uppercase tracking-wide">Agotado</strong> en {size} / {color}.
+              Escríbenos y te avisamos cuando vuelva.
+            </span>
+          </p>
         ) : available <= LOW_STOCK_THRESHOLD ? (
-          <span className="font-medium text-destructive">
-            {available === 1 ? "¡Queda 1 unidad!" : `¡Quedan ${available} unidades!`}
-          </span>
+          <p className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-bold text-white shadow-md">
+            <Flame className="size-4 shrink-0 motion-safe:animate-pulse" />
+            {available === 1 ? "¡Queda solo 1 unidad en esta talla y color!" : `¡Quedan solo ${available} unidades en esta talla y color!`}
+          </p>
         ) : (
-          <span className="text-muted-foreground">Disponible</span>
+          <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+            <CircleCheck className="size-4 shrink-0" />
+            Disponible
+          </p>
         )}
-      </p>
+      </div>
 
       <div className="sticky -bottom-4 -mx-4 -mb-4 border-t bg-popover p-4 sm:static sm:m-0 sm:border-0 sm:p-0">
       <Button

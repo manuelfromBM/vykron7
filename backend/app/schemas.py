@@ -139,6 +139,7 @@ class SiteSettingsData(CamelModel):
     attention_hours: str = Field(max_length=200)
     location: str = Field(max_length=200)
     welcome_discount: str = Field(max_length=100)
+    show_sold_out: bool = True
 
 
 # --- Testimonios -------------------------------------------------------------
