@@ -139,6 +139,7 @@ function parseProduct(formData: FormData): ProductInput | string {
     compareAtPrice,
     costPrice,
     batch: text(formData, "batch"),
+    active: formData.get("active") === "on",
     tags: formData.getAll("tags").filter((tag): tag is ProductTag => typeof tag === "string" && isTag(tag)),
     sizes: list(formData, "sizes"),
     colors: list(formData, "colors"),
@@ -197,6 +198,13 @@ export async function updateProduct(
   }
   updateTag(CACHE_TAGS.products)
   return { status: "success", message: "Producto guardado." }
+}
+
+/** Activa o desactiva un producto desde la lista, sin abrir el formulario. */
+export async function setProductActive(productId: string, active: boolean): Promise<void> {
+  await adminFetch(`/products/${encodeURIComponent(productId)}`, { method: "PATCH", body: JSON.stringify({ active }) })
+  updateTag(CACHE_TAGS.products)
+  refresh()
 }
 
 export async function deleteProduct(productId: string): Promise<void> {

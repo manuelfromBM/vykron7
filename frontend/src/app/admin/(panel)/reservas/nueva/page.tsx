@@ -21,7 +21,7 @@ export default function NewReservationPage() {
 }
 
 async function NewReservation() {
-  const products = await adminFetch<Product[]>("/products")
+  const products = await adminFetch<Product[]>("/admin/products")
   if (products.length === 0) {
     return (
       <p className="py-8 text-center text-muted-foreground">

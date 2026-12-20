@@ -28,11 +28,13 @@ export type Product = {
   stock: StockItem[]
 }
 
-/** Producto como lo ve el admin (/admin/products): incluye el costo y el lote, que no salen en la tienda. */
+/** Producto como lo ve el admin (/admin/products): incluye costo, lote y estado, que no salen en la tienda. */
 export type AdminProduct = Product & {
   costPrice: number | null
   /** Lote o compra en que entró el producto. "" = sin lote. */
   batch: string
+  /** false = oculto en la tienda (ej. todavía sin foto). */
+  active: boolean
 }
 
 export type ProductInput = Omit<AdminProduct, "id">

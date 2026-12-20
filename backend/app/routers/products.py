@@ -32,7 +32,9 @@ def _get_or_404(db: Session, product_id: str) -> Product:
 
 @router.get("/categories")
 def list_categories(db: DbSession) -> list[Category]:
-    rows = db.execute(select(Product.category, func.count()).group_by(Product.category))
+    rows = db.execute(
+        select(Product.category, func.count()).where(Product.active.is_(True)).group_by(Product.category)
+    )
     counts: dict[str, int] = {category: count for category, count in rows}
     return [
         Category(id=category, label=label, product_count=counts.get(category, 0))
@@ -51,7 +53,7 @@ def list_products(
     q: str | None = None,
 ) -> list[ProductRead]:
     # El id desempata solo si dos productos comparten created_at (el seed los escalona).
-    stmt = select(Product).order_by(Product.created_at, Product.id)
+    stmt = select(Product).where(Product.active.is_(True)).order_by(Product.created_at, Product.id)
     if category:
         stmt = stmt.where(Product.category == category)
     if min_price is not None:
@@ -71,7 +73,10 @@ def list_products(
 
 @router.get("/products/{product_id}")
 def get_product(product_id: str, db: DbSession) -> ProductRead:
-    return ProductRead.model_validate(_get_or_404(db, product_id))
+    product = _get_or_404(db, product_id)
+    if not product.active:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
+    return ProductRead.model_validate(product)
 
 
 @router.get("/admin/products", dependencies=[Depends(require_admin)])

@@ -180,3 +180,24 @@ def test_suppliers_crud(client: TestClient, admin_headers: dict[str, str]) -> No
     assert client.delete(f"/api/suppliers/{supplier['id']}", headers=admin_headers).status_code == 204
     assert client.get("/api/suppliers", headers=admin_headers).json() == []
     assert client.delete(f"/api/suppliers/{supplier['id']}", headers=admin_headers).status_code == 404
+
+
+def test_inactive_product_hidden_from_store(client: TestClient, admin_headers: dict[str, str]) -> None:
+    payload = {**NEW_PRODUCT, "images": [], "active": False}
+    res = client.post("/api/products", json=payload, headers=admin_headers)
+    assert res.status_code == 201
+    assert res.json()["active"] is False
+    assert res.json()["images"] == []
+
+    product_id = payload["id"]
+    assert client.get(f"/api/products/{product_id}").status_code == 404
+    assert all(p["id"] != product_id for p in client.get("/api/products").json())
+    camisetas = next(c for c in client.get("/api/categories").json() if c["id"] == "camisetas")
+    assert camisetas["productCount"] == 4
+    admin_ids = [p["id"] for p in client.get("/api/admin/products", headers=admin_headers).json()]
+    assert product_id in admin_ids
+
+    res = client.patch(f"/api/products/{product_id}", json={"active": True}, headers=admin_headers)
+    assert res.json()["active"] is True
+    assert client.get(f"/api/products/{product_id}").status_code == 200
+    assert "active" not in client.get(f"/api/products/{product_id}").json()

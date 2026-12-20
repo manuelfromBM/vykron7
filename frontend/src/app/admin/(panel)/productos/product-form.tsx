@@ -66,6 +66,21 @@ export function ProductForm({
           placeholder="Ej: Lote 3 - marzo 2026"
           hint="Solo lo ves tú. Para saber en qué compra entró este producto."
         />
+        <label className="flex items-start gap-3 rounded-lg bg-muted/50 p-3 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="active"
+            defaultChecked={product?.active ?? true}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span>
+            <span className="font-medium">Activo: se muestra en la tienda</span>
+            <span className="block text-xs text-muted-foreground">
+              Desmárcalo para ocultarlo del catálogo, por ejemplo si todavía no tiene foto. Lo sigues viendo aquí y
+              puedes venderlo o reservarlo.
+            </span>
+          </span>
+        </label>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-sm font-medium">Etiquetas</span>
           <div className="flex flex-wrap gap-4">
@@ -104,9 +119,8 @@ export function ProductForm({
             label="Imágenes"
             value={images}
             onChange={(event) => setImages(event.target.value)}
-            required
             rows={3}
-            hint="Una URL por línea. La primera es la portada. Sube archivos a Cloudinary o pega URLs de un dominio permitido en next.config.ts."
+            hint="Opcional. Una URL por línea. La primera es la portada. Si aún no tienes foto, deja el producto inactivo. Sube archivos a Cloudinary o pega URLs de un dominio permitido en next.config.ts."
           />
           <ImageUploadButton
             onUploaded={(url) => setImages((prev) => (prev.trim() ? `${prev.trimEnd()}\n${url}` : url))}

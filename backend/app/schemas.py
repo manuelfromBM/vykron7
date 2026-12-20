@@ -41,7 +41,8 @@ class ProductBase(CamelModel):
     tags: list[ProductTag] = []
     sizes: list[str] = Field(min_length=1)
     colors: list[str] = Field(min_length=1)
-    images: list[str] = Field(min_length=1)
+    # Puede ir vacía (producto aún sin foto); conviene dejarlo inactivo hasta subirla.
+    images: list[str] = []
     description: str
     materials: str
     # Unidades por talla × color. Las combinaciones que falten quedan en 0.
@@ -53,6 +54,7 @@ class ProductCreate(ProductBase):
     # Solo admin: no está en ProductBase para que nunca salga en la API pública.
     cost_price: int | None = Field(default=None, ge=0)
     batch: str = Field(default="", max_length=100)
+    active: bool = True
 
 
 class ProductUpdate(CamelModel):
@@ -63,17 +65,18 @@ class ProductUpdate(CamelModel):
     tags: list[ProductTag] | None = None
     sizes: list[str] | None = Field(default=None, min_length=1)
     colors: list[str] | None = Field(default=None, min_length=1)
-    images: list[str] | None = Field(default=None, min_length=1)
+    images: list[str] | None = None
     description: str | None = None
     materials: str | None = None
     cost_price: int | None = Field(default=None, ge=0)
     batch: str = Field(default="", max_length=100)
+    active: bool = True
     # Solo cambia las combinaciones incluidas; las demás conservan su cantidad.
     stock: list[StockItem] | None = None
 
 
 class ProductRead(ProductBase):
-    """Producto público: sin precio de costo ni lote."""
+    """Producto público: sin precio de costo, lote ni estado (la tienda solo recibe los activos)."""
 
     id: str
 
@@ -81,6 +84,7 @@ class ProductRead(ProductBase):
 class AdminProductRead(ProductRead):
     cost_price: int | None
     batch: str
+    active: bool
 
 
 class Category(CamelModel):

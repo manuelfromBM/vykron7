@@ -1,4 +1,5 @@
 import Image from "next/image"
+import { NoImage } from "@/components/no-image"
 import { Button } from "@/components/ui/button"
 import { ProductStatusBadges, SoldOutBand } from "@/components/product-status-badges"
 import { totalStock } from "@/lib/stock"
@@ -20,13 +21,17 @@ export function ProductCard({
         onClick={() => onSelect(product)}
         className="relative block aspect-[4/5] w-full overflow-hidden"
       >
-        <Image
-          src={product.images[0]}
-          alt={product.name}
-          fill
-          sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-          className={`object-cover transition-transform duration-300 group-hover:scale-105 ${soldOut ? "opacity-60 grayscale" : ""}`}
-        />
+        {product.images[0] ? (
+          <Image
+            src={product.images[0]}
+            alt={product.name}
+            fill
+            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+            className={`object-cover transition-transform duration-300 group-hover:scale-105 ${soldOut ? "opacity-60 grayscale" : ""}`}
+          />
+        ) : (
+          <NoImage />
+        )}
         <ProductStatusBadges product={product} />
         {soldOut && <SoldOutBand />}
       </button>

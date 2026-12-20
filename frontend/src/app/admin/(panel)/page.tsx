@@ -17,7 +17,7 @@ export default function AdminHomePage() {
 
 async function Overview() {
   const [products, testimonials, faqs, subscribers] = await Promise.all([
-    adminFetch<Product[]>("/products"),
+    adminFetch<Product[]>("/admin/products"),
     adminFetch<Testimonial[]>("/testimonials"),
     adminFetch<Faq[]>("/faqs"),
     adminFetch<NewsletterSubscriber[]>("/newsletter/subscribers"),

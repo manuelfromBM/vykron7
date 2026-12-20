@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
+import { NoImage } from "@/components/no-image"
 import {
   Dialog,
   DialogContent,
@@ -62,13 +63,17 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
       </DialogHeader>
 
       <div className="relative aspect-[4/5] max-h-[45dvh] w-full shrink-0 overflow-hidden rounded-lg sm:max-h-[60dvh]">
-        <Image
-          src={product.images[activeImage]}
-          alt={product.name}
-          fill
-          sizes="(min-width: 640px) 32rem, 100vw"
-          className={`object-cover ${soldOut ? "opacity-60 grayscale" : ""}`}
-        />
+        {product.images[activeImage] ? (
+          <Image
+            src={product.images[activeImage]}
+            alt={product.name}
+            fill
+            sizes="(min-width: 640px) 32rem, 100vw"
+            className={`object-cover ${soldOut ? "opacity-60 grayscale" : ""}`}
+          />
+        ) : (
+          <NoImage />
+        )}
         <ProductStatusBadges product={product} />
         {soldOut && <SoldOutBand />}
       </div>

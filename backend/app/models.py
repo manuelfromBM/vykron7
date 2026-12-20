@@ -19,6 +19,8 @@ class Product(Base):
     cost_price: Mapped[int | None] = mapped_column(Integer)
     # Lote o compra en que entró la prenda (ej. "Lote 3 - marzo 2026"). Solo admin; "" = sin lote.
     batch: Mapped[str] = mapped_column(String(100), default="")
+    # False = oculto en la tienda (ej. todavía sin foto). El admin lo sigue viendo y puede venderlo.
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     sizes: Mapped[list[str]] = mapped_column(JSON, default=list)
     colors: Mapped[list[str]] = mapped_column(JSON, default=list)
