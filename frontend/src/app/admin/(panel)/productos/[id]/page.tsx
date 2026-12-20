@@ -8,6 +8,7 @@ import { adminFetch } from "@/lib/admin/api"
 import { ApiError } from "@/lib/api/client"
 import type { AdminProduct } from "@/lib/types"
 import { ProductForm } from "../product-form"
+import { CreatedDialog } from "./created-dialog"
 
 export const metadata: Metadata = { title: "Editar producto" }
 
@@ -35,7 +36,7 @@ async function EditProduct({ params, searchParams }: PageProps<"/admin/productos
     <>
       <PageHeader
         title={product.name}
-        description={creado ? "Producto creado. Ya aparece en el catálogo." : `ID: ${product.id}`}
+        description={`ID: ${product.id}`}
         actions={
           <DeleteButton
             action={deleteProduct.bind(null, product.id)}
@@ -43,6 +44,7 @@ async function EditProduct({ params, searchParams }: PageProps<"/admin/productos
           />
         }
       />
+      {creado && <CreatedDialog key={product.id} productName={product.name} active={product.active} />}
       <ProductForm action={updateProduct.bind(null, product.id)} product={product} submitLabel="Guardar cambios" />
     </>
   )

@@ -2,19 +2,35 @@
 
 import { ActionForm } from "@/components/admin/action-form"
 import { TextAreaField, TextField } from "@/components/admin/field"
+import { Button } from "@/components/ui/button"
 import type { FormState } from "@/lib/admin/form-state"
 import type { Supplier } from "@/lib/types"
 
 export function SupplierForm({
   action,
   supplier,
+  onSuccess,
+  onCancel,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>
   supplier?: Supplier
+  onSuccess?: (message: string) => void
+  onCancel?: () => void
 }) {
   const idPrefix = `supplier-${supplier?.id ?? "new"}-`
   return (
-    <ActionForm action={action} submitLabel={supplier ? "Guardar" : "Agregar proveedor"} resetOnSuccess={!supplier}>
+    <ActionForm
+      action={action}
+      submitLabel={supplier ? "Guardar cambios" : "Guardar proveedor"}
+      onSuccess={onSuccess}
+      secondaryAction={
+        onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancelar
+          </Button>
+        )
+      }
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField idPrefix={idPrefix} name="name" label="Nombre" defaultValue={supplier?.name} required maxLength={200} />
         <TextField idPrefix={idPrefix} name="contactName" label="Persona de contacto" defaultValue={supplier?.contactName} maxLength={200} />

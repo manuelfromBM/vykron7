@@ -15,20 +15,34 @@ export function ActionForm({
   action,
   submitLabel,
   resetOnSuccess = false,
+  onSuccess,
+  secondaryAction,
   className,
   children,
 }: {
   action: FormAction
   submitLabel: string
   resetOnSuccess?: boolean
+  /** Se llama con el mensaje cada vez que la action termina bien (ej. para cerrar el formulario). */
+  onSuccess?: (message: string) => void
+  /** Botón extra junto al de enviar (ej. "Cancelar"). */
+  secondaryAction?: ReactNode
   className?: string
   children: ReactNode
 }) {
   const [state, formAction, pending] = useActionState(action, initialFormState)
   const formRef = useRef<HTMLFormElement>(null)
 
+  // Ref para no volver a disparar el efecto si el padre pasa un callback nuevo en cada render.
+  const onSuccessRef = useRef(onSuccess)
   useEffect(() => {
-    if (resetOnSuccess && state.status === "success") formRef.current?.reset()
+    onSuccessRef.current = onSuccess
+  })
+
+  useEffect(() => {
+    if (state.status !== "success") return
+    if (resetOnSuccess) formRef.current?.reset()
+    onSuccessRef.current?.(state.message)
   }, [state, resetOnSuccess])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -44,6 +58,7 @@ export function ActionForm({
         <Button type="submit" disabled={pending}>
           {pending ? "Guardando…" : submitLabel}
         </Button>
+        {secondaryAction}
         {state.status !== "idle" && (
           <p
             role={state.status === "error" ? "alert" : "status"}
