@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
 from pydantic.alias_generators import to_camel
 
 # Mismos valores que ProductCategory / ProductTag en frontend/src/lib/types.ts
-ProductCategory = Literal["pantalones", "chaquetas", "gorras", "camisetas"]
+ProductCategory = Literal["pantalones", "chaquetas", "gorras", "camisetas", "bermudas", "zapatillas"]
 ProductTag = Literal["Nuevo", "Últimas unidades", "Oferta"]
 
 CATEGORY_LABELS: dict[ProductCategory, str] = {
@@ -13,6 +13,8 @@ CATEGORY_LABELS: dict[ProductCategory, str] = {
     "chaquetas": "Chaquetas",
     "gorras": "Gorras",
     "camisetas": "Camisetas",
+    "bermudas": "Bermudas",
+    "zapatillas": "Zapatillas",
 }
 
 
@@ -50,6 +52,7 @@ class ProductCreate(ProductBase):
     id: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
     # Solo admin: no está en ProductBase para que nunca salga en la API pública.
     cost_price: int | None = Field(default=None, ge=0)
+    batch: str = Field(default="", max_length=100)
 
 
 class ProductUpdate(CamelModel):
@@ -64,18 +67,20 @@ class ProductUpdate(CamelModel):
     description: str | None = None
     materials: str | None = None
     cost_price: int | None = Field(default=None, ge=0)
+    batch: str = Field(default="", max_length=100)
     # Solo cambia las combinaciones incluidas; las demás conservan su cantidad.
     stock: list[StockItem] | None = None
 
 
 class ProductRead(ProductBase):
-    """Producto público: sin precio de costo."""
+    """Producto público: sin precio de costo ni lote."""
 
     id: str
 
 
 class AdminProductRead(ProductRead):
     cost_price: int | None
+    batch: str
 
 
 class Category(CamelModel):
@@ -184,6 +189,34 @@ class FaqUpdate(CamelModel):
 class FaqRead(FaqCreate):
     id: int
     position: int
+
+
+# --- Proveedores -------------------------------------------------------------
+
+
+class SupplierCreate(CamelModel):
+    name: str = Field(min_length=1, max_length=200)
+    contact_name: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=50)
+    email: str = Field(default="", max_length=320)
+    website: str = Field(default="", max_length=500)
+    address: str = Field(default="", max_length=300)
+    notes: str = ""
+
+
+class SupplierUpdate(CamelModel):
+    name: str = Field(default="", min_length=1, max_length=200)
+    contact_name: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=50)
+    email: str = Field(default="", max_length=320)
+    website: str = Field(default="", max_length=500)
+    address: str = Field(default="", max_length=300)
+    notes: str = ""
+
+
+class SupplierRead(SupplierCreate):
+    id: int
+    created_at: datetime
 
 
 # --- Pedidos -----------------------------------------------------------------

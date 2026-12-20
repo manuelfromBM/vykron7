@@ -23,6 +23,7 @@ import {
   type ReservationUpdate,
   type SiteSettings,
   type StockItem,
+  type SupplierInput,
   type TestimonialInput,
   type TokenResponse,
   type UploadSignature,
@@ -137,6 +138,7 @@ function parseProduct(formData: FormData): ProductInput | string {
     price,
     compareAtPrice,
     costPrice,
+    batch: text(formData, "batch"),
     tags: formData.getAll("tags").filter((tag): tag is ProductTag => typeof tag === "string" && isTag(tag)),
     sizes: list(formData, "sizes"),
     colors: list(formData, "colors"),
@@ -266,6 +268,45 @@ export async function saveFaq(faqId: number | null, _prev: FormState, formData: 
 export async function deleteFaq(faqId: number): Promise<void> {
   await adminFetch(`/faqs/${faqId}`, { method: "DELETE" })
   updateTag(CACHE_TAGS.faqs)
+}
+
+// --- Proveedores -------------------------------------------------------------
+
+function parseSupplier(formData: FormData): SupplierInput {
+  return {
+    name: text(formData, "name"),
+    contactName: text(formData, "contactName"),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    website: text(formData, "website"),
+    address: text(formData, "address"),
+    notes: text(formData, "notes"),
+  }
+}
+
+export async function saveSupplier(
+  supplierId: number | null,
+  _prev: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const payload = parseSupplier(formData)
+  if (!payload.name) return { status: "error", message: "El nombre es obligatorio." }
+  try {
+    await adminFetch(supplierId === null ? "/suppliers" : `/suppliers/${supplierId}`, {
+      method: supplierId === null ? "POST" : "PATCH",
+      body: JSON.stringify(payload),
+    })
+  } catch (error) {
+    return errorState(error)
+  }
+  // La lista no está cacheada; basta con volver a renderizar la ruta.
+  refresh()
+  return { status: "success", message: supplierId === null ? "Proveedor agregado." : "Proveedor guardado." }
+}
+
+export async function deleteSupplier(supplierId: number): Promise<void> {
+  await adminFetch(`/suppliers/${supplierId}`, { method: "DELETE" })
+  refresh()
 }
 
 // --- Newsletter --------------------------------------------------------------

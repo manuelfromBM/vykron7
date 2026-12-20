@@ -58,6 +58,14 @@ export function ProductForm({
           defaultValue={product?.costPrice ?? ""}
           hint="Solo lo ves tú, no sale en la tienda. Sirve para calcular la ganancia de cada venta."
         />
+        <TextField
+          name="batch"
+          label="Lote"
+          defaultValue={product?.batch ?? ""}
+          maxLength={100}
+          placeholder="Ej: Lote 3 - marzo 2026"
+          hint="Solo lo ves tú. Para saber en qué compra entró este producto."
+        />
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-sm font-medium">Etiquetas</span>
           <div className="flex flex-wrap gap-4">

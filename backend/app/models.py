@@ -17,6 +17,8 @@ class Product(Base):
     compare_at_price: Mapped[int | None] = mapped_column(Integer)
     # Lo que costó la prenda. Solo lo ve el admin; None = no se ha cargado.
     cost_price: Mapped[int | None] = mapped_column(Integer)
+    # Lote o compra en que entró la prenda (ej. "Lote 3 - marzo 2026"). Solo admin; "" = sin lote.
+    batch: Mapped[str] = mapped_column(String(100), default="")
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     sizes: Mapped[list[str]] = mapped_column(JSON, default=list)
     colors: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -72,6 +74,24 @@ class SiteSettings(Base):
     welcome_discount: Mapped[str] = mapped_column(String(100))
     # Si es False, el catálogo público oculta los productos sin stock en ninguna variante.
     show_sold_out: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+
+
+class Supplier(Base):
+    """Proveedor de prendas. Solo lo ve el admin."""
+
+    __tablename__ = "suppliers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200))
+    contact_name: Mapped[str] = mapped_column(String(200), default="")
+    phone: Mapped[str] = mapped_column(String(50), default="")
+    email: Mapped[str] = mapped_column(String(320), default="")
+    # Página web, Instagram o cualquier link del proveedor.
+    website: Mapped[str] = mapped_column(String(500), default="")
+    address: Mapped[str] = mapped_column(String(300), default="")
+    # Texto libre: qué vende, precios, condiciones, tiempos de entrega, etc.
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class Testimonial(Base):

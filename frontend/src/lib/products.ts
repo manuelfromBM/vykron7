@@ -5,9 +5,11 @@ export const categoryLabels: Record<ProductCategory, string> = {
   chaquetas: "Chaquetas",
   gorras: "Gorras",
   camisetas: "Camisetas",
+  bermudas: "Bermudas",
+  zapatillas: "Zapatillas",
 }
 
-export const categoryOrder: ProductCategory[] = ["pantalones", "chaquetas", "gorras", "camisetas"]
+export const categoryOrder: ProductCategory[] = ["pantalones", "chaquetas", "gorras", "camisetas", "bermudas", "zapatillas"]
 
 export const priceRanges = [
   { id: "all", label: "Todos los precios", min: 0, max: Infinity },

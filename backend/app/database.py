@@ -40,7 +40,7 @@ class Base(DeclarativeBase):
 # Columnas agregadas después de que la tabla ya existía en producción. create_all no altera
 # tablas existentes, así que se agregan aquí. Solo columnas nullable o con default.
 _ADDED_COLUMNS: dict[str, dict[str, str]] = {
-    "products": {"cost_price": "INTEGER"},
+    "products": {"cost_price": "INTEGER", "batch": "VARCHAR(100) NOT NULL DEFAULT ''"},
     "site_settings": {"show_sold_out": "BOOLEAN NOT NULL DEFAULT TRUE"},
     "orders": {
         "list_price": "INTEGER",

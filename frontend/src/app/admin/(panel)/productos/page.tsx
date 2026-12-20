@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { adminFetch } from "@/lib/admin/api"
 import { categoryLabels } from "@/lib/products"
 import { totalStock } from "@/lib/stock"
-import type { Product, SiteSettings } from "@/lib/types"
+import type { AdminProduct, SiteSettings } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
 import { SoldOutToggle } from "./sold-out-toggle"
 
@@ -36,7 +36,7 @@ export default function ProductsPage() {
 
 async function ProductList() {
   const [products, site] = await Promise.all([
-    adminFetch<Product[]>("/products"),
+    adminFetch<AdminProduct[]>("/admin/products"),
     adminFetch<SiteSettings>("/site"),
   ])
   const soldOutCount = products.filter((product) => totalStock(product) === 0).length
@@ -53,7 +53,7 @@ async function ProductList() {
   )
 }
 
-function ProductRows({ products }: { products: Product[] }) {
+function ProductRows({ products }: { products: AdminProduct[] }) {
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       {products.map((product) => (
@@ -64,7 +64,10 @@ function ProductRows({ products }: { products: Product[] }) {
             <img src={product.images[0]} alt="" className="size-12 shrink-0 rounded-md object-cover" loading="lazy" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{product.name}</p>
-              <p className="text-xs text-muted-foreground">{categoryLabels[product.category]}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {categoryLabels[product.category]}
+                {product.batch && <> · {product.batch}</>}
+              </p>
             </div>
             <div className="hidden gap-1 sm:flex">
               {product.tags.map((tag) => (

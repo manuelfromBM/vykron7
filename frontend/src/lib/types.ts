@@ -1,6 +1,6 @@
 // Tipos que devuelve la API (backend/app/schemas.py). Mantener sincronizados.
 
-export const PRODUCT_CATEGORIES = ["pantalones", "chaquetas", "gorras", "camisetas"] as const
+export const PRODUCT_CATEGORIES = ["pantalones", "chaquetas", "gorras", "camisetas", "bermudas", "zapatillas"] as const
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]
 
 export const PRODUCT_TAGS = ["Nuevo", "Últimas unidades", "Oferta"] as const
@@ -28,9 +28,11 @@ export type Product = {
   stock: StockItem[]
 }
 
-/** Producto como lo ve el admin (/admin/products): incluye el costo, que no sale en la tienda. */
+/** Producto como lo ve el admin (/admin/products): incluye el costo y el lote, que no salen en la tienda. */
 export type AdminProduct = Product & {
   costPrice: number | null
+  /** Lote o compra en que entró el producto. "" = sin lote. */
+  batch: string
 }
 
 export type ProductInput = Omit<AdminProduct, "id">
@@ -69,6 +71,21 @@ export type Faq = {
 }
 
 export type FaqInput = Omit<Faq, "id" | "position"> & { position: number | null }
+
+/** Proveedor de prendas (solo admin). Los campos vacíos son "". */
+export type Supplier = {
+  id: number
+  name: string
+  contactName: string
+  phone: string
+  email: string
+  website: string
+  address: string
+  notes: string
+  createdAt: string
+}
+
+export type SupplierInput = Omit<Supplier, "id" | "createdAt">
 
 export type NewsletterSubscriber = {
   id: number

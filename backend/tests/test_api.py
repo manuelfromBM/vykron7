@@ -43,8 +43,9 @@ def test_filters(client: TestClient) -> None:
 
 def test_categories(client: TestClient) -> None:
     cats = client.get("/api/categories").json()
-    assert [c["id"] for c in cats] == ["pantalones", "chaquetas", "gorras", "camisetas"]
-    assert all(c["productCount"] == 4 for c in cats)
+    assert [c["id"] for c in cats] == ["pantalones", "chaquetas", "gorras", "camisetas", "bermudas", "zapatillas"]
+    counts = {c["id"]: c["productCount"] for c in cats}
+    assert counts == {"pantalones": 4, "chaquetas": 4, "gorras": 4, "camisetas": 4, "bermudas": 0, "zapatillas": 0}
 
 
 def test_not_found(client: TestClient) -> None:
@@ -142,3 +143,40 @@ def test_newsletter(client: TestClient, admin_headers: dict[str, str]) -> None:
     subs = client.get("/api/newsletter/subscribers", headers=admin_headers).json()
     assert [s["email"] for s in subs] == ["hola@correo.cl"]
     assert client.delete(f"/api/newsletter/subscribers/{subs[0]['id']}", headers=admin_headers).status_code == 204
+
+
+def test_batch_is_admin_only(client: TestClient, admin_headers: dict[str, str]) -> None:
+    product_id = "pantalon-jogger-negro"
+    assert client.get(f"/api/admin/products/{product_id}", headers=admin_headers).json()["batch"] == ""
+    res = client.patch(f"/api/products/{product_id}", json={"batch": "Lote 3 - marzo"}, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["batch"] == "Lote 3 - marzo"
+    assert "batch" not in client.get(f"/api/products/{product_id}").json()
+    assert all("batch" not in p for p in client.get("/api/products").json())
+    assert client.patch(f"/api/products/{product_id}", json={"batch": "x" * 101}, headers=admin_headers).status_code == 422
+
+
+def test_suppliers_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.get("/api/suppliers").status_code == 401
+    assert client.post("/api/suppliers", json={"name": "X"}).status_code == 401
+    assert client.get("/api/suppliers", headers=admin_headers).json() == []
+
+    res = client.post(
+        "/api/suppliers",
+        json={"name": "Textiles Sur", "contactName": "Ana", "phone": "+56911112222", "notes": "Jeans a $8.000"},
+        headers=admin_headers,
+    )
+    assert res.status_code == 201
+    supplier = res.json()
+    assert supplier["contactName"] == "Ana"
+    assert supplier["email"] == ""
+    assert client.post("/api/suppliers", json={"name": ""}, headers=admin_headers).status_code == 422
+
+    res = client.patch(f"/api/suppliers/{supplier['id']}", json={"email": "ventas@sur.cl"}, headers=admin_headers)
+    assert res.json()["email"] == "ventas@sur.cl"
+    assert res.json()["name"] == "Textiles Sur"
+    assert client.patch(f"/api/suppliers/{supplier['id']}", json={"name": ""}, headers=admin_headers).status_code == 422
+
+    assert client.delete(f"/api/suppliers/{supplier['id']}", headers=admin_headers).status_code == 204
+    assert client.get("/api/suppliers", headers=admin_headers).json() == []
+    assert client.delete(f"/api/suppliers/{supplier['id']}", headers=admin_headers).status_code == 404
