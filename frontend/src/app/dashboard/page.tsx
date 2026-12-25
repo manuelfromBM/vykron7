@@ -5,6 +5,7 @@ import { DailyChart } from "@/components/dashboard/daily-chart"
 import { formatInteger, formatPrice, pluralize } from "@/components/dashboard/format"
 import { Ranking } from "@/components/dashboard/ranking"
 import { StatTile } from "@/components/dashboard/stat-tile"
+import { BatchesView } from "@/components/dashboard/batches-view"
 import { adminFetch } from "@/lib/admin/api"
 import type { Metrics, MetricsTotals } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -25,8 +26,41 @@ export default function DashboardPage({ searchParams }: PageProps<"/dashboard">)
   )
 }
 
+const TABS = [
+  { id: "resumen", label: "Resumen", href: "/dashboard" },
+  { id: "lotes", label: "Lotes", href: "/dashboard?vista=lotes" },
+] as const
+
 async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "searchParams">) {
-  const days = parsePeriod((await searchParams).dias)
+  const params = await searchParams
+  const view = params.vista === "lotes" ? "lotes" : "resumen"
+  return (
+    <div className="flex flex-col gap-6">
+      <nav aria-label="Secciones del dashboard" className="flex gap-1 border-b border-border">
+        {TABS.map((tab) => (
+          <Link
+            key={tab.id}
+            href={tab.href}
+            aria-current={tab.id === view ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 border-transparent px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground",
+              tab.id === view && "border-primary font-medium text-foreground"
+            )}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+      {view === "lotes" ? (
+        <BatchesView selected={typeof params.lote === "string" ? params.lote : undefined} />
+      ) : (
+        <Summary days={parsePeriod(params.dias)} />
+      )}
+    </div>
+  )
+}
+
+async function Summary({ days }: { days: number }) {
   const metrics = await adminFetch<Metrics>(`/metrics?days=${days}`)
   const { totals, previousTotals } = metrics
   const conversion = (t: Metrics["totals"]) => (t.whatsappClicks ? Math.round((t.orders / t.whatsappClicks) * 100) : 0)

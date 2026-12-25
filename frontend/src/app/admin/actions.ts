@@ -11,6 +11,7 @@ import { CACHE_TAGS } from "@/lib/api/public"
 import {
   PRODUCT_CATEGORIES,
   PRODUCT_TAGS,
+  type CustomerPhotoUpdate,
   type FaqInput,
   type OrderInput,
   type ProductCategory,
@@ -177,7 +178,7 @@ export async function createProduct(_prev: FormState, formData: FormData): Promi
     return errorState(error)
   }
   updateTag(CACHE_TAGS.products)
-  redirect(`/admin/productos/${id}?creado=1`)
+  redirect(`/admin/productos?guardado=${encodeURIComponent(id)}&nuevo=1`)
 }
 
 export async function updateProduct(
@@ -197,7 +198,7 @@ export async function updateProduct(
     return errorState(error)
   }
   updateTag(CACHE_TAGS.products)
-  return { status: "success", message: "Producto guardado." }
+  redirect(`/admin/productos?guardado=${encodeURIComponent(productId)}`)
 }
 
 /** Activa o desactiva un producto desde la lista, sin abrir el formulario. */
@@ -246,6 +247,54 @@ export async function saveTestimonial(
 export async function deleteTestimonial(testimonialId: number): Promise<void> {
   await adminFetch(`/testimonials/${testimonialId}`, { method: "DELETE" })
   updateTag(CACHE_TAGS.testimonials)
+}
+
+// --- Pasarela de clientes ----------------------------------------------------
+
+/** Registra una o varias fotos ya subidas a Cloudinary, con el mismo cliente y prenda (opcionales). */
+export async function createCustomerPhotos(_prev: FormState, formData: FormData): Promise<FormState> {
+  const images = list(formData, "images")
+  if (images.length === 0) return { status: "error", message: "Sube al menos una foto." }
+  const name = text(formData, "name")
+  const caption = text(formData, "caption")
+  try {
+    // En serie para que queden en el orden en que se eligieron.
+    for (const image of images) {
+      await adminFetch("/customer-photos", { method: "POST", body: JSON.stringify({ image, name, caption }) })
+    }
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.customerPhotos)
+  refresh()
+  return { status: "success", message: images.length === 1 ? "Foto agregada." : `${images.length} fotos agregadas.` }
+}
+
+export async function saveCustomerPhoto(photoId: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  const payload: CustomerPhotoUpdate = {
+    name: text(formData, "name"),
+    caption: text(formData, "caption"),
+    position: optionalInt(formData, "position"),
+  }
+  if (Number.isNaN(payload.position)) return { status: "error", message: "El orden debe ser un número." }
+  try {
+    await adminFetch(`/customer-photos/${photoId}`, {
+      method: "PATCH",
+      // Sin orden no se toca la posición actual (null no es válido para la API).
+      body: JSON.stringify(payload.position === null ? { name: payload.name, caption: payload.caption } : payload),
+    })
+  } catch (error) {
+    return errorState(error)
+  }
+  updateTag(CACHE_TAGS.customerPhotos)
+  refresh()
+  return { status: "success", message: "Guardado." }
+}
+
+export async function deleteCustomerPhoto(photoId: number): Promise<void> {
+  await adminFetch(`/customer-photos/${photoId}`, { method: "DELETE" })
+  updateTag(CACHE_TAGS.customerPhotos)
+  refresh()
 }
 
 // --- Preguntas frecuentes ----------------------------------------------------

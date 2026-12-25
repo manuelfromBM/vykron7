@@ -12,6 +12,7 @@ export const adminLinks = [
   { href: "/admin/reservas", label: "Reservas" },
   { href: "/admin/proveedores", label: "Proveedores" },
   { href: "/admin/testimonios", label: "Testimonios" },
+  { href: "/admin/pasarela", label: "Pasarela de clientes" },
   { href: "/admin/preguntas", label: "Preguntas frecuentes" },
   { href: "/admin/suscriptores", label: "Suscriptores" },
 ] as const

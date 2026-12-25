@@ -29,7 +29,8 @@ export function ProductModal({
 }) {
   return (
     <Dialog open={!!product} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto overscroll-contain sm:max-w-lg sm:gap-4">
+      {/* El modal no scrollea: scrollea el contenido y el botón de WhatsApp queda siempre visible abajo. */}
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         {product && <ProductModalBody key={product.id} product={product} whatsappNumber={whatsappNumber} />}
       </DialogContent>
     </Dialog>
@@ -57,130 +58,132 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
 
   return (
     <>
-      <DialogHeader className="pr-8">
-        <DialogTitle className="leading-tight">{product.name}</DialogTitle>
-        <DialogDescription>{product.description}</DialogDescription>
-      </DialogHeader>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:space-y-4">
+        <DialogHeader className="pr-8">
+          <DialogTitle className="leading-tight">{product.name}</DialogTitle>
+          <DialogDescription>{product.description}</DialogDescription>
+        </DialogHeader>
 
-      <div className="relative aspect-[4/5] max-h-[45dvh] w-full shrink-0 overflow-hidden rounded-lg sm:max-h-[60dvh]">
-        {product.images[activeImage] ? (
-          <Image
-            src={product.images[activeImage]}
-            alt={product.name}
-            fill
-            sizes="(min-width: 640px) 32rem, 100vw"
-            className={`object-cover ${soldOut ? "opacity-60 grayscale" : ""}`}
-          />
-        ) : (
-          <NoImage />
+        <div className="relative aspect-[4/5] max-h-[45dvh] w-full shrink-0 overflow-hidden rounded-lg sm:max-h-[60dvh]">
+          {product.images[activeImage] ? (
+            <Image
+              src={product.images[activeImage]}
+              alt={product.name}
+              fill
+              sizes="(min-width: 640px) 32rem, 100vw"
+              className={`object-cover ${soldOut ? "opacity-60 grayscale" : ""}`}
+            />
+          ) : (
+            <NoImage />
+          )}
+          <ProductStatusBadges product={product} />
+          {soldOut && <SoldOutBand />}
+        </div>
+
+        {product.images.length > 1 && (
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+            {product.images.map((image, index) => (
+              <button
+                key={image}
+                type="button"
+                onClick={() => setActiveImage(index)}
+                className={`relative size-12 shrink-0 sm:size-14 overflow-hidden rounded-md ring-1 ${
+                  index === activeImage ? "ring-2 ring-primary" : "ring-foreground/10"
+                }`}
+              >
+                <Image src={image} alt="" fill sizes="56px" className="object-cover" />
+              </button>
+            ))}
+          </div>
         )}
-        <ProductStatusBadges product={product} />
-        {soldOut && <SoldOutBand />}
-      </div>
 
-      {product.images.length > 1 && (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-          {product.images.map((image, index) => (
-            <button
-              key={image}
-              type="button"
-              onClick={() => setActiveImage(index)}
-              className={`relative size-12 shrink-0 sm:size-14 overflow-hidden rounded-md ring-1 ${
-                index === activeImage ? "ring-2 ring-primary" : "ring-foreground/10"
-              }`}
-            >
-              <Image src={image} alt="" fill sizes="56px" className="object-cover" />
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="flex items-baseline gap-2">
-        <span className="text-lg font-semibold">{formatPrice(product.price)}</span>
-        {product.compareAtPrice && (
-          <span className="text-sm text-muted-foreground line-through">
-            {formatPrice(product.compareAtPrice)}
-          </span>
-        )}
-      </div>
-      <p className="text-xs text-muted-foreground">{product.materials}</p>
-
-      <div className="space-y-2">
-        <p className="text-sm font-medium">
-          Talla{" "}
-          <a href="#guia-tallas" className="text-xs font-normal text-muted-foreground underline">
-            ver guía de tallas
-          </a>
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {product.sizes.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSize(s)}
-              className={`min-h-9 min-w-10 rounded-md border px-3 py-1 text-sm transition-colors ${
-                s === size
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-input hover:bg-muted"
-              } ${stockOf(product, s, color) === 0 ? "line-through opacity-60" : ""}`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Color</p>
-        <div className="flex flex-wrap gap-2">
-          {product.colors.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setColor(c)}
-              className={`min-h-9 rounded-md border px-3 py-1 text-sm transition-colors ${
-                c === color
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-input hover:bg-muted"
-              } ${stockOf(product, size, c) === 0 ? "line-through opacity-60" : ""}`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div role="status">
-        {available === 0 ? (
-          <p className="flex items-start gap-2 rounded-lg border border-neutral-300 bg-neutral-100 px-3 py-2.5 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200">
-            <CircleX className="mt-0.5 size-4 shrink-0" />
-            <span>
-              <strong className="font-bold uppercase tracking-wide">Agotado</strong> en {size} / {color}.
-              Escríbenos y te avisamos cuando vuelva.
+        <div className="flex items-baseline gap-2">
+          <span className="text-lg font-semibold">{formatPrice(product.price)}</span>
+          {product.compareAtPrice && (
+            <span className="text-sm text-muted-foreground line-through">
+              {formatPrice(product.compareAtPrice)}
             </span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">{product.materials}</p>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">
+            Talla{" "}
+            <a href="#guia-tallas" className="text-xs font-normal text-muted-foreground underline">
+              ver guía de tallas
+            </a>
           </p>
-        ) : available <= LOW_STOCK_THRESHOLD ? (
-          <p className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-bold text-white shadow-md">
-            <Flame className="size-4 shrink-0 motion-safe:animate-pulse" />
-            {available === 1 ? "¡Queda solo 1 unidad en esta talla y color!" : `¡Quedan solo ${available} unidades en esta talla y color!`}
-          </p>
-        ) : (
-          <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-            <CircleCheck className="size-4 shrink-0" />
-            Disponible
-          </p>
-        )}
+          <div className="flex flex-wrap gap-2">
+            {product.sizes.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSize(s)}
+                className={`min-h-9 min-w-10 rounded-md border px-3 py-1 text-sm transition-colors ${
+                  s === size
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-input hover:bg-muted"
+                } ${stockOf(product, s, color) === 0 ? "line-through opacity-60" : ""}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Color</p>
+          <div className="flex flex-wrap gap-2">
+            {product.colors.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setColor(c)}
+                className={`min-h-9 rounded-md border px-3 py-1 text-sm transition-colors ${
+                  c === color
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-input hover:bg-muted"
+                } ${stockOf(product, size, c) === 0 ? "line-through opacity-60" : ""}`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div role="status">
+          {available === 0 ? (
+            <p className="flex items-start gap-2 rounded-lg border border-neutral-300 bg-neutral-100 px-3 py-2.5 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200">
+              <CircleX className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <strong className="font-bold uppercase tracking-wide">Agotado</strong> en {size} / {color}.
+                Escríbenos y te avisamos cuando vuelva.
+              </span>
+            </p>
+          ) : available <= LOW_STOCK_THRESHOLD ? (
+            <p className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-bold text-white shadow-md">
+              <Flame className="size-4 shrink-0 motion-safe:animate-pulse" />
+              {available === 1 ? "¡Queda solo 1 unidad en esta talla y color!" : `¡Quedan solo ${available} unidades en esta talla y color!`}
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+              <CircleCheck className="size-4 shrink-0" />
+              Disponible
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="sticky -bottom-4 -mx-4 -mb-4 border-t bg-popover p-4 sm:static sm:m-0 sm:border-0 sm:p-0">
-      <Button
-        size="lg"
-        className="w-full bg-[#25D366] text-white hover:bg-[#1ebe5a]"
-        render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />}
-        onClick={() => void trackWhatsAppClick(product.id)}
-      >
-        Consultar por WhatsApp
-      </Button>
+      <div className="shrink-0 border-t p-4">
+        <Button
+          size="lg"
+          className="w-full bg-[#25D366] text-white hover:bg-[#1ebe5a]"
+          render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />}
+          onClick={() => void trackWhatsAppClick(product.id)}
+        >
+          Consultar por WhatsApp
+        </Button>
       </div>
     </>
   )

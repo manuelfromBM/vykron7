@@ -8,21 +8,19 @@ import { adminFetch } from "@/lib/admin/api"
 import { ApiError } from "@/lib/api/client"
 import type { AdminProduct } from "@/lib/types"
 import { ProductForm } from "../product-form"
-import { CreatedDialog } from "./created-dialog"
 
 export const metadata: Metadata = { title: "Editar producto" }
 
-export default function EditProductPage({ params, searchParams }: PageProps<"/admin/productos/[id]">) {
+export default function EditProductPage({ params }: PageProps<"/admin/productos/[id]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <EditProduct params={params} searchParams={searchParams} />
+      <EditProduct params={params} />
     </Suspense>
   )
 }
 
-async function EditProduct({ params, searchParams }: PageProps<"/admin/productos/[id]">) {
+async function EditProduct({ params }: Pick<PageProps<"/admin/productos/[id]">, "params">) {
   const { id } = await params
-  const { creado } = await searchParams
 
   let product: AdminProduct
   try {
@@ -44,7 +42,6 @@ async function EditProduct({ params, searchParams }: PageProps<"/admin/productos
           />
         }
       />
-      {creado && <CreatedDialog key={product.id} productName={product.name} active={product.active} />}
       <ProductForm action={updateProduct.bind(null, product.id)} product={product} submitLabel="Guardar cambios" />
     </>
   )

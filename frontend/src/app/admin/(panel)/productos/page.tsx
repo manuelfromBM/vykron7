@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
-import { Plus } from "lucide-react"
+import { CircleCheck, Pencil, Plus } from "lucide-react"
 import { PageHeader, PageSkeleton } from "@/components/admin/page-header"
 import { NoImage } from "@/components/no-image"
 import { Badge } from "@/components/ui/badge"
@@ -16,7 +16,7 @@ import { SoldOutToggle } from "./sold-out-toggle"
 
 export const metadata: Metadata = { title: "Productos" }
 
-export default function ProductsPage() {
+export default function ProductsPage({ searchParams }: PageProps<"/admin/productos">) {
   return (
     <>
       <PageHeader
@@ -30,21 +30,24 @@ export default function ProductsPage() {
         }
       />
       <Suspense fallback={<PageSkeleton />}>
-        <ProductList />
+        <ProductList searchParams={searchParams} />
       </Suspense>
     </>
   )
 }
 
-async function ProductList() {
-  const [products, site] = await Promise.all([
+async function ProductList({ searchParams }: Pick<PageProps<"/admin/productos">, "searchParams">) {
+  const [products, site, { guardado, nuevo }] = await Promise.all([
     adminFetch<AdminProduct[]>("/admin/products"),
     adminFetch<SiteSettings>("/site"),
+    searchParams,
   ])
   const soldOutCount = products.filter((product) => product.active && totalStock(product) === 0).length
+  const saved = typeof guardado === "string" ? products.find((product) => product.id === guardado) : undefined
 
   return (
     <div className="flex flex-col gap-4">
+      {saved && <SavedNotice product={saved} created={nuevo === "1"} />}
       <SoldOutToggle showSoldOut={site.showSoldOut} soldOutCount={soldOutCount} />
       {products.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">Aún no hay productos.</p>
@@ -93,6 +96,34 @@ function ProductRows({ products }: { products: AdminProduct[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Aviso tras crear o editar un producto: se vuelve a la lista con atajos para seguir trabajando. */
+function SavedNotice({ product, created }: { product: AdminProduct; created: boolean }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-3 rounded-xl bg-primary/10 p-4 ring-1 ring-primary/30 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex items-start gap-3">
+        <CircleCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+        <p className="text-sm">
+          «{product.name}» {created ? "quedó registrado" : "se guardó"}
+          {product.active ? "." : " como inactivo: no se ve en la tienda hasta que lo actives."}
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <Button variant="outline" size="sm" render={<Link href={`/admin/productos/${product.id}`} />}>
+          <Pencil data-icon="inline-start" />
+          Editar
+        </Button>
+        <Button size="sm" render={<Link href="/admin/productos/nuevo" />}>
+          <Plus data-icon="inline-start" />
+          Agregar otro
+        </Button>
+      </div>
+    </div>
   )
 }
 

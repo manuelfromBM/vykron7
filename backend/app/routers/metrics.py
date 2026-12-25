@@ -10,6 +10,9 @@ from app.database import get_db
 from app.models import HomeVisit, Order, Product, WhatsAppClick
 from app.schemas import (
     CATEGORY_LABELS,
+    BatchMonth,
+    BatchProduct,
+    BatchReport,
     CategorySales,
     DailyPoint,
     Metrics,
@@ -177,3 +180,75 @@ def get_metrics(db: DbSession, days: Annotated[int, Query(ge=1, le=365)] = 30) -
         by_category=sorted(category_sales.values(), key=lambda c: -c.revenue),
         visits=_visit_stats(db),
     )
+
+
+def _batch_key(name: str) -> tuple[int, str]:
+    # "Sin lote" al final; el resto por nombre (ej. "Lote 1", "Lote 2"...).
+    return (1 if name == "" else 0, name.lower())
+
+
+@router.get("/metrics/batches", dependencies=[Depends(require_admin)])
+def get_batch_metrics(db: DbSession) -> list[BatchReport]:
+    """Ventas, costo y ganancia por lote, de todo el historial (no depende del periodo)."""
+    products = {product.id: product for product in db.scalars(select(Product))}
+    orders = list(db.scalars(select(Order).order_by(Order.sold_at)))
+
+    batches: dict[str, dict[str, BatchProduct]] = defaultdict(dict)
+    for product in products.values():
+        batches[product.batch][product.id] = BatchProduct(
+            product_id=product.id,
+            name=product.name,
+            price=product.price,
+            cost_price=product.cost_price,
+            stock=sum(row.quantity for row in product.stock),
+            units_sold=0,
+            revenue=0,
+            sold_cost=0,
+        )
+
+    months: dict[str, dict[str, BatchMonth]] = defaultdict(dict)
+    profit: dict[str, int] = defaultdict(int)
+    for order in orders:
+        product = products.get(order.product_id) if order.product_id else None
+        # Las ventas de productos eliminados ya no tienen lote: van a "Sin lote".
+        batch = product.batch if product else ""
+        key = order.product_id or f"deleted:{order.product_name}"
+        row = batches[batch].setdefault(
+            key,
+            BatchProduct(
+                product_id=None, name=order.product_name, price=0, cost_price=None,
+                stock=0, units_sold=0, revenue=0, sold_cost=0,
+            ),
+        )
+        amount = order.quantity * order.unit_price
+        row.units_sold += order.quantity
+        row.revenue += amount
+
+        month_key = to_local_date(order.sold_at).strftime("%Y-%m")
+        month = months[batch].setdefault(month_key, BatchMonth(month=month_key, units=0, revenue=0, cost=0, profit=0))
+        month.units += order.quantity
+        month.revenue += amount
+        if order.unit_cost is not None:
+            cost = order.quantity * order.unit_cost
+            row.sold_cost += cost
+            month.cost += cost
+            month.profit += amount - cost
+            profit[batch] += amount - cost
+
+    reports = []
+    for name in sorted(batches, key=_batch_key):
+        rows = sorted(batches[name].values(), key=lambda p: (-p.revenue, p.name))
+        reports.append(
+            BatchReport(
+                name=name,
+                products=rows,
+                months=sorted(months[name].values(), key=lambda m: m.month, reverse=True),
+                total_cost=sum(p.sold_cost + p.stock * (p.cost_price or 0) for p in rows),
+                units_sold=sum(p.units_sold for p in rows),
+                stock=sum(p.stock for p in rows),
+                revenue=sum(p.revenue for p in rows),
+                profit=profit[name],
+                products_without_cost=sum(1 for p in rows if p.product_id and p.cost_price is None),
+            )
+        )
+    return reports

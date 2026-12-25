@@ -65,6 +65,19 @@ export type Testimonial = {
 
 export type TestimonialInput = Omit<Testimonial, "id" | "position"> & { position: number | null }
 
+export type CustomerPhoto = {
+  id: number
+  /** URL de Cloudinary. */
+  image: string
+  /** Nombre o @ del cliente. "" = no se muestra. */
+  name: string
+  /** Qué prenda lleva. "" = no se muestra. */
+  caption: string
+  position: number
+}
+
+export type CustomerPhotoUpdate = Pick<CustomerPhoto, "name" | "caption"> & { position: number | null }
+
 export type Faq = {
   id: number
   question: string
@@ -226,6 +239,40 @@ export type ProductSales = {
   revenue: number
   cost: number
   profit: number
+}
+
+export type BatchMonth = {
+  /** "2026-12" */
+  month: string
+  units: number
+  revenue: number
+  cost: number
+  profit: number
+}
+
+export type BatchProduct = {
+  /** null = producto eliminado. */
+  productId: string | null
+  name: string
+  price: number
+  costPrice: number | null
+  stock: number
+  unitsSold: number
+  revenue: number
+  soldCost: number
+}
+
+export type BatchReport = {
+  /** "" = productos sin lote. */
+  name: string
+  products: BatchProduct[]
+  months: BatchMonth[]
+  totalCost: number
+  unitsSold: number
+  stock: number
+  revenue: number
+  profit: number
+  productsWithoutCost: number
 }
 
 export type Metrics = {

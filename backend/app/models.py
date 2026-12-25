@@ -106,6 +106,20 @@ class Testimonial(Base):
     position: Mapped[int] = mapped_column(Integer, default=0, index=True)
 
 
+class CustomerPhoto(Base):
+    """Foto de un cliente con la ropa puesta, para la sección "Pasarela de clientes" del home."""
+
+    __tablename__ = "customer_photos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    image: Mapped[str] = mapped_column(String(500))
+    # Opcionales: nombre o @ del cliente y qué prenda lleva. "" = no se muestra.
+    name: Mapped[str] = mapped_column(String(100), default="")
+    caption: Mapped[str] = mapped_column(String(200), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
 class Faq(Base):
     __tablename__ = "faqs"
 

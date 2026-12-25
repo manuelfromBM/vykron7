@@ -8,20 +8,22 @@ import { HowToBuy } from "@/components/sections/how-to-buy"
 import { SizeGuide } from "@/components/sections/size-guide"
 import { ShippingPayments } from "@/components/sections/shipping-payments"
 import { Testimonials } from "@/components/sections/testimonials"
+import { CustomerRunway } from "@/components/sections/customer-runway"
 import { SocialFeed } from "@/components/sections/social-feed"
 import { AboutBrand } from "@/components/sections/about-brand"
 import { Faq } from "@/components/sections/faq"
 import { Newsletter } from "@/components/sections/newsletter"
 import { Footer } from "@/components/sections/footer"
-import { getFaqs, getProducts, getSiteSettings, getTestimonials } from "@/lib/api/public"
+import { getCustomerPhotos, getFaqs, getProducts, getSiteSettings, getTestimonials } from "@/lib/api/public"
 import { totalStock } from "@/lib/stock"
 
 export default async function Home() {
-  const [site, products, testimonials, faqs] = await Promise.all([
+  const [site, products, testimonials, faqs, customerPhotos] = await Promise.all([
     getSiteSettings(),
     getProducts(),
     getTestimonials(),
     getFaqs(),
+    getCustomerPhotos(),
   ])
   const catalogProducts = site.showSoldOut ? products : products.filter((product) => totalStock(product) > 0)
 
@@ -35,6 +37,7 @@ export default async function Home() {
         <HowToBuy />
         <SizeGuide />
         <ShippingPayments />
+        <CustomerRunway photos={customerPhotos} site={site} />
         <Testimonials testimonials={testimonials} />
         <SocialFeed site={site} />
         <AboutBrand site={site} />

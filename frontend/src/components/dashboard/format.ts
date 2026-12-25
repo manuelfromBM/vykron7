@@ -1,3 +1,4 @@
+import type { BatchReport } from "@/lib/types"
 import { formatPrice } from "@/lib/whatsapp"
 
 export { formatPrice }
@@ -23,4 +24,9 @@ export function niceMax(value: number, ticks = 4): number {
   const magnitude = 10 ** Math.floor(Math.log10(rawStep))
   const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rawStep) ?? 10 * magnitude
   return step * ticks
+}
+
+/** Porcentaje del costo del lote que ya se recuperó con las ventas. */
+export function recovered(batch: Pick<BatchReport, "revenue" | "totalCost">): number {
+  return batch.totalCost > 0 ? Math.round((batch.revenue / batch.totalCost) * 100) : 0
 }

@@ -123,6 +123,29 @@ def test_testimonials_crud(client: TestClient, admin_headers: dict[str, str]) ->
     assert len(client.get("/api/testimonials").json()) == 3
 
 
+def test_customer_photos_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.get("/api/customer-photos").json() == []
+    image = "https://res.cloudinary.com/demo/image/upload/cliente.jpg"
+    assert client.post("/api/customer-photos", json={"image": image}).status_code == 401
+
+    first = client.post("/api/customer-photos", json={"image": image}, headers=admin_headers).json()
+    assert first["name"] == "" and first["caption"] == ""
+    second = client.post(
+        "/api/customer-photos",
+        json={"image": image, "name": "@cami", "caption": "Polerón Coach"},
+        headers=admin_headers,
+    ).json()
+    assert [p["id"] for p in client.get("/api/customer-photos").json()] == [first["id"], second["id"]]
+
+    res = client.patch(f"/api/customer-photos/{second['id']}", json={"position": -1}, headers=admin_headers)
+    assert res.json()["caption"] == "Polerón Coach"
+    assert client.get("/api/customer-photos").json()[0]["id"] == second["id"]
+
+    assert client.delete(f"/api/customer-photos/{first['id']}", headers=admin_headers).status_code == 204
+    assert client.delete(f"/api/customer-photos/{first['id']}", headers=admin_headers).status_code == 404
+    assert len(client.get("/api/customer-photos").json()) == 1
+
+
 def test_faqs_crud(client: TestClient, admin_headers: dict[str, str]) -> None:
     faqs = client.get("/api/faqs").json()
     assert len(faqs) == 5

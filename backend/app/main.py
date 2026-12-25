@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine, upgrade_schema
-from app.routers import auth, faqs, metrics, newsletter, orders, products, reservations, site, suppliers, testimonials, uploads
+from app.routers import auth, customer_photos, faqs, metrics, newsletter, orders, products, reservations, site, suppliers, testimonials, uploads
 from app.seed import seed_database
 
 
@@ -34,6 +34,7 @@ for router in (
     newsletter.router,
     site.router,
     testimonials.router,
+    customer_photos.router,
     faqs.router,
     suppliers.router,
     orders.router,

@@ -8,6 +8,7 @@ const navLinks = [
   { href: "#catalogo", label: "Catálogo" },
   { href: "#como-comprar", label: "Cómo comprar" },
   { href: "#guia-tallas", label: "Tallas" },
+  { href: "#pasarela", label: "Clientes" },
   { href: "#preguntas-frecuentes", label: "FAQ" },
   { href: "#nosotros", label: "Nosotros" },
 ]

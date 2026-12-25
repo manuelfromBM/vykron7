@@ -174,6 +174,29 @@ class TestimonialRead(TestimonialCreate):
     position: int
 
 
+# --- Pasarela de clientes ----------------------------------------------------
+
+
+class CustomerPhotoCreate(CamelModel):
+    image: str = Field(min_length=1, max_length=500)
+    name: str = Field(default="", max_length=100)
+    caption: str = Field(default="", max_length=200)
+    # None = al final de la lista.
+    position: int | None = None
+
+
+class CustomerPhotoUpdate(CamelModel):
+    image: str | None = Field(default=None, min_length=1, max_length=500)
+    name: str | None = Field(default=None, max_length=100)
+    caption: str | None = Field(default=None, max_length=200)
+    position: int | None = None
+
+
+class CustomerPhotoRead(CustomerPhotoCreate):
+    id: int
+    position: int
+
+
 # --- Preguntas frecuentes ----------------------------------------------------
 
 
@@ -402,6 +425,44 @@ class VisitStats(CamelModel):
     total: int
     this_month: int
     previous_month: int
+
+
+class BatchMonth(CamelModel):
+    """Ventas de un lote en un mes calendario (zona de la tienda)."""
+
+    month: str  # "2026-12"
+    units: int
+    revenue: int
+    # Solo ventas con costo conocido, igual que en MetricsTotals.
+    cost: int
+    profit: int
+
+
+class BatchProduct(CamelModel):
+    product_id: str | None  # None = producto eliminado (sus ventas siguen contando)
+    name: str
+    price: int  # precio de lista actual; 0 si el producto fue eliminado
+    cost_price: int | None
+    stock: int  # unidades que quedan
+    units_sold: int
+    revenue: int
+    # Costo de lo vendido, con el costo guardado en cada venta.
+    sold_cost: int
+
+
+class BatchReport(CamelModel):
+    name: str  # "" = productos sin lote
+    products: list[BatchProduct]
+    months: list[BatchMonth]
+    # Costo de todo el lote: lo vendido (costo de cada venta) + lo que queda (costo actual del producto).
+    total_cost: int
+    units_sold: int
+    stock: int
+    revenue: int
+    # Ganancia real de las ventas con costo conocido.
+    profit: int
+    # Productos sin precio de costo: su costo no entra en total_cost.
+    products_without_cost: int
 
 
 class Metrics(CamelModel):

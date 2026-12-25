@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { ActionForm } from "@/components/admin/action-form"
 import { SelectField, TextAreaField, TextField } from "@/components/admin/field"
 import { ImageUploadButton } from "@/components/admin/image-upload-button"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { stockFieldName } from "@/lib/admin/form-data"
 import type { FormState } from "@/lib/admin/form-state"
@@ -32,7 +34,15 @@ export function ProductForm({
   const [images, setImages] = useState(product?.images.join("\n") ?? "")
 
   return (
-    <ActionForm action={action} submitLabel={submitLabel}>
+    <ActionForm
+      action={action}
+      submitLabel={submitLabel}
+      secondaryAction={
+        <Button variant="outline" render={<Link href="/admin/productos" />}>
+          Cancelar
+        </Button>
+      }
+    >
       <fieldset className="grid gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10 sm:grid-cols-2">
         <legend className="sr-only">Datos básicos</legend>
         <TextField name="name" label="Nombre" defaultValue={product?.name} required className="sm:col-span-2" />

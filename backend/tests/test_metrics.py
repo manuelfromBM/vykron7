@@ -195,3 +195,38 @@ def test_profit_by_day_product_and_category(client: TestClient, admin_headers: d
     by_category = {c["category"]: c for c in metrics["byCategory"]}
     assert by_category[product["category"]]["profit"] == 11000
     assert by_category[product["category"]]["cost"] == 12000
+
+
+def test_batch_metrics(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.get("/api/metrics/batches").status_code == 401
+    product_id = "pantalon-parachute-gris"
+    product = client.get(f"/api/admin/products/{product_id}", headers=admin_headers).json()
+    size, color = product["sizes"][0], product["colors"][0]
+    stock = [{"size": size, "color": color, "quantity": 5}]
+    client.patch(
+        f"/api/products/{product_id}",
+        json={"batch": "Lote 1", "costPrice": 4000, "price": 10000, "stock": stock},
+        headers=admin_headers,
+    )
+    last_month = (today_local().replace(day=1) - timedelta(days=1)).isoformat()
+    sales = [
+        {"productId": product_id, "size": size, "color": color, "quantity": 2, "unitPrice": 10000},
+        # Venta a otro precio, el mes anterior.
+        {"productId": product_id, "size": size, "color": color, "quantity": 1, "unitPrice": 7000,
+         "discountReason": "Precio amigo", "soldOn": last_month},
+    ]
+    for sale in sales:
+        assert client.post("/api/orders", json=sale, headers=admin_headers).status_code == 201
+
+    reports = client.get("/api/metrics/batches", headers=admin_headers).json()
+    assert reports[-1]["name"] == ""  # "Sin lote" al final
+    lot = next(r for r in reports if r["name"] == "Lote 1")
+    expected_stock = sum(row["quantity"] for row in product["stock"]) + 5 - product["stock"][0]["quantity"] - 3
+    assert lot["unitsSold"] == 3
+    assert lot["stock"] == expected_stock
+    assert lot["revenue"] == 27000
+    assert lot["profit"] == 27000 - 3 * 4000
+    assert lot["totalCost"] == (3 + expected_stock) * 4000
+    assert [m["month"] for m in lot["months"]] == [today_local().strftime("%Y-%m"), last_month[:7]]
+    assert lot["months"][1]["revenue"] == 7000
+    assert lot["months"][0]["profit"] == 20000 - 8000

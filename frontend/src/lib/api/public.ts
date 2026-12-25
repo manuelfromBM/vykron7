@@ -2,13 +2,14 @@ import "server-only"
 
 import { cacheLife, cacheTag } from "next/cache"
 import { apiFetch } from "@/lib/api/client"
-import type { Faq, Product, SiteSettings, Testimonial } from "@/lib/types"
+import type { CustomerPhoto, Faq, Product, SiteSettings, Testimonial } from "@/lib/types"
 
 // Tags que invalida el panel de administración al guardar cambios.
 export const CACHE_TAGS = {
   site: "site",
   products: "products",
   testimonials: "testimonials",
+  customerPhotos: "customer-photos",
   faqs: "faqs",
 } as const
 
@@ -31,6 +32,13 @@ export async function getTestimonials(): Promise<Testimonial[]> {
   cacheTag(CACHE_TAGS.testimonials)
   cacheLife("hours")
   return apiFetch<Testimonial[]>("/testimonials")
+}
+
+export async function getCustomerPhotos(): Promise<CustomerPhoto[]> {
+  "use cache"
+  cacheTag(CACHE_TAGS.customerPhotos)
+  cacheLife("hours")
+  return apiFetch<CustomerPhoto[]>("/customer-photos")
 }
 
 export async function getFaqs(): Promise<Faq[]> {
