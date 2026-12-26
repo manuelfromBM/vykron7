@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Geist_Mono, Manrope } from "next/font/google";
 import { getSiteSettings } from "@/lib/api/public";
+import { SITE_URL } from "@/lib/config";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -22,6 +23,8 @@ const geistMono = Geist_Mono({
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteSettings();
   return {
+    // Las vistas previas de WhatsApp necesitan URLs absolutas (og:image). Definir SITE_URL en producción.
+    metadataBase: new URL(SITE_URL),
     title: `${site.brandName} — ${site.tagline}`,
     description: site.description,
   };

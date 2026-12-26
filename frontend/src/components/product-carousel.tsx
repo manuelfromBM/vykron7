@@ -7,10 +7,13 @@ import { ProductCard } from "@/components/product-card"
 import type { Product } from "@/lib/types"
 
 export function ProductCarousel({
+  id,
   title,
   products,
   onSelect,
 }: {
+  /** Ancla para enlazar directo al carrusel (ej. /catalogo#ofertas). */
+  id?: string
   title: string
   products: Product[]
   onSelect: (product: Product) => void
@@ -42,7 +45,7 @@ export function ProductCarousel({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div id={id} className="flex scroll-mt-24 flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-2xl sm:text-3xl">
           {title} <span className="text-base text-muted-foreground">({products.length})</span>

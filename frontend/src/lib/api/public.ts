@@ -27,6 +27,14 @@ export async function getProducts(): Promise<Product[]> {
   return apiFetch<Product[]>("/products")
 }
 
+/** Más vendidos por unidades. Usa el tag de productos: registrar una venta ya lo invalida. */
+export async function getBestSellers(): Promise<Product[]> {
+  "use cache"
+  cacheTag(CACHE_TAGS.products)
+  cacheLife("hours")
+  return apiFetch<Product[]>("/products/best-sellers?limit=10")
+}
+
 export async function getTestimonials(): Promise<Testimonial[]> {
   "use cache"
   cacheTag(CACHE_TAGS.testimonials)

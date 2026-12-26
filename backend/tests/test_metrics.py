@@ -230,3 +230,24 @@ def test_batch_metrics(client: TestClient, admin_headers: dict[str, str]) -> Non
     assert [m["month"] for m in lot["months"]] == [today_local().strftime("%Y-%m"), last_month[:7]]
     assert lot["months"][1]["revenue"] == 7000
     assert lot["months"][0]["profit"] == 20000 - 8000
+
+
+def test_best_sellers_is_public_and_ranked_by_units(client: TestClient, admin_headers: dict[str, str]) -> None:
+    assert client.get("/api/products/best-sellers").json() == []
+    orders = [
+        {"productId": "pantalon-cargo-verde", "quantity": 1},
+        {"productId": "pantalon-parachute-gris", "quantity": 2},
+        {"productId": "pantalon-parachute-gris", "quantity": 1},
+    ]
+    for order in orders:
+        assert client.post("/api/orders", json=order, headers=admin_headers).status_code == 201
+
+    res = client.get("/api/products/best-sellers")
+    assert res.status_code == 200
+    assert [p["id"] for p in res.json()] == ["pantalon-parachute-gris", "pantalon-cargo-verde"]
+    assert "costPrice" not in res.json()[0]
+    assert [p["id"] for p in client.get("/api/products/best-sellers?limit=1").json()] == ["pantalon-parachute-gris"]
+
+    # Un producto oculto no aparece aunque tenga ventas.
+    client.patch("/api/products/pantalon-parachute-gris", json={"active": False}, headers=admin_headers)
+    assert [p["id"] for p in client.get("/api/products/best-sellers").json()] == ["pantalon-cargo-verde"]

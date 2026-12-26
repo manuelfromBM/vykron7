@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Product
+from app.models import Product, Order
 from app.schemas import (
     CATEGORY_LABELS,
     AdminProductRead,
@@ -17,6 +17,7 @@ from app.schemas import (
 )
 from app.security import require_admin
 from app.stock import sync_stock
+from datetime import datetime, timezone, timedelta
 
 router = APIRouter(tags=["productos"])
 
@@ -71,12 +72,43 @@ def list_products(
     return [ProductRead.model_validate(p) for p in products]
 
 
+@router.get("/products/best-sellers")
+def best_sellers(db: DbSession, limit: Annotated[int, Query(ge=1, le=30)] = 10) -> list[ProductRead]:
+    """Productos activos más vendidos (por unidades). Público: no expone montos.
+
+    Va antes de /products/{product_id} para que "best-sellers" no se tome como id.
+    """
+    stmt = (
+        select(Product)
+        .join(Order, Order.product_id == Product.id)
+        .where(Product.active.is_(True))
+        .group_by(Product.id)
+        .order_by(func.sum(Order.quantity).desc(), Product.id)
+        .limit(limit)
+    )
+    return [ProductRead.model_validate(p) for p in db.scalars(stmt)]
+
+
 @router.get("/products/{product_id}")
 def get_product(product_id: str, db: DbSession) -> ProductRead:
     product = _get_or_404(db, product_id)
     if not product.active:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
     return ProductRead.model_validate(product)
+
+@router.get("/products/best-sellers")
+def best_sellers(db: DbSession, limit: Annotated[int, Query(ge=1, le=30)] = 10, days: Annotated[int, Query(ge=1, le=365)] = 90, ) -> list[ProductRead]:
+    units = func.sum(Order.quantity)
+    start_date = datetime.now(timezone.utc) - timedelta(days=days)
+    stmt = (
+        select(Product)
+        .join(Order, Order.product_id == Product.id)
+        .where(Product.active.is_(True), Order.sold_at >= start_date, )
+        .group_by(Product.id)
+        .order_by(units.desc())
+        .limit(limit)
+    )
+    return [ProductRead.model_validate(p) for p in db.scalars(stmt)]
 
 
 @router.get("/admin/products", dependencies=[Depends(require_admin)])
