@@ -12,32 +12,53 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { trackWhatsAppClick } from "@/app/actions"
-import { CircleCheck, CircleX, Flame } from "lucide-react"
+import { CircleCheck, CircleX, Flame, ShoppingBag } from "lucide-react"
 import { ProductStatusBadges, SoldOutBand } from "@/components/product-status-badges"
 import { LOW_STOCK_THRESHOLD, stockOf, totalStock } from "@/lib/stock"
 import type { Product } from "@/lib/types"
 import { buildWhatsAppLink, formatPrice, productInquiryMessage } from "@/lib/whatsapp"
 
+/** Variante elegida en el modal para sumarla al pedido; `available` es su stock. */
+export type AddToCartSelection = { product: Product; size: string; color: string; available: number }
+
 export function ProductModal({
   product,
   whatsappNumber,
   onOpenChange,
+  onAddToCart,
 }: {
   product: Product | null
   whatsappNumber: string
   onOpenChange: (open: boolean) => void
+  /** Si se pasa, el modal muestra "Agregar al pedido" (catálogo con carrito). */
+  onAddToCart?: (selection: AddToCartSelection) => void
 }) {
   return (
     <Dialog open={!!product} onOpenChange={onOpenChange}>
       {/* El modal no scrollea: scrollea el contenido y el botón de WhatsApp queda siempre visible abajo. */}
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        {product && <ProductModalBody key={product.id} product={product} whatsappNumber={whatsappNumber} />}
+        {product && (
+          <ProductModalBody
+            key={product.id}
+            product={product}
+            whatsappNumber={whatsappNumber}
+            onAddToCart={onAddToCart}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )
 }
 
-function ProductModalBody({ product, whatsappNumber }: { product: Product; whatsappNumber: string }) {
+function ProductModalBody({
+  product,
+  whatsappNumber,
+  onAddToCart,
+}: {
+  product: Product
+  whatsappNumber: string
+  onAddToCart?: (selection: AddToCartSelection) => void
+}) {
   const [activeImage, setActiveImage] = useState(0)
   // Parte en la primera variante con stock, para no abrir el modal en una agotada.
   const firstAvailable = (product.stock ?? []).find((item) => item.quantity > 0)
@@ -110,9 +131,12 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
         <div className="space-y-2">
           <p className="text-sm font-medium">
             Talla{" "}
-            <a href="#guia-tallas" className="text-xs font-normal text-muted-foreground underline">
-              ver guía de tallas
-            </a>
+            {/* La guía de tallas solo está en el home; el catálogo con carrito no la tiene. */}
+            {!onAddToCart && (
+              <a href="#guia-tallas" className="text-xs font-normal text-muted-foreground underline">
+                ver guía de tallas
+              </a>
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             {product.sizes.map((s) => (
@@ -175,14 +199,26 @@ function ProductModalBody({ product, whatsappNumber }: { product: Product; whats
         </div>
       </div>
 
-      <div className="shrink-0 border-t p-4">
+      <div className="flex shrink-0 flex-col gap-2 border-t p-4">
+        {onAddToCart && (
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={available === 0}
+            onClick={() => onAddToCart({ product, size, color, available })}
+          >
+            <ShoppingBag />
+            {available === 0 ? "Agotado en esta talla y color" : "Agregar al pedido"}
+          </Button>
+        )}
         <Button
           size="lg"
-          className="w-full bg-[#25D366] text-white hover:bg-[#1ebe5a]"
+          variant={onAddToCart ? "outline" : "default"}
+          className={onAddToCart ? "w-full" : "w-full bg-[#25D366] text-white hover:bg-[#1ebe5a]"}
           render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />}
           onClick={() => void trackWhatsAppClick(product.id)}
         >
-          Consultar por WhatsApp
+          {onAddToCart ? "Consultar solo este producto" : "Consultar por WhatsApp"}
         </Button>
       </div>
     </>

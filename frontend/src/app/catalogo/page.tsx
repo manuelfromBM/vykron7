@@ -45,8 +45,13 @@ export default async function CatalogoPage() {
   return (
     <div className="flex flex-1 flex-col">
       <CatalogHeader site={site} sections={sections} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-        <CatalogCarousels products={catalogProducts} bestSellers={topProducts} whatsappNumber={site.whatsappNumber} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-10 pb-28 sm:px-6">
+        <CatalogCarousels
+          products={catalogProducts}
+          bestSellers={topProducts}
+          brandName={site.brandName}
+          whatsappNumber={site.whatsappNumber}
+        />
       </main>
       <footer className="border-t px-4 py-6 text-center text-xs text-muted-foreground">
         {site.brandName} · {site.location}
