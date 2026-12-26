@@ -53,6 +53,8 @@ export type SiteSettings = {
   welcomeDiscount: string
   /** Si es false, el catálogo público oculta los productos sin stock. */
   showSoldOut: boolean
+  /** Si es false, el home oculta la sección del newsletter. */
+  showNewsletter: boolean
   /** Links de posts/reels de Instagram y videos de TikTok que se incrustan en la sección de redes. */
   socialPosts: string[]
 }

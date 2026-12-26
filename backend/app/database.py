@@ -48,6 +48,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
     "site_settings": {
         "show_sold_out": "BOOLEAN NOT NULL DEFAULT TRUE",
         "social_posts": "JSON NOT NULL DEFAULT '[]'",
+        "show_newsletter": "BOOLEAN NOT NULL DEFAULT TRUE",
     },
     "orders": {
         "list_price": "INTEGER",

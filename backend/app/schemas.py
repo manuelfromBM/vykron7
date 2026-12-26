@@ -172,6 +172,7 @@ class SiteSettingsData(CamelModel):
     location: str = Field(max_length=200)
     welcome_discount: str = Field(max_length=100)
     show_sold_out: bool = True
+    show_newsletter: bool = True
     social_posts: list[SocialPostUrl] = Field(default_factory=list, max_length=MAX_SOCIAL_POSTS)
 
 

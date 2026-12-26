@@ -70,8 +70,9 @@ export async function logout(): Promise<void> {
 // --- Configuración del sitio -------------------------------------------------
 
 export async function saveSiteSettings(_prev: FormState, formData: FormData): Promise<FormState> {
-  // Sin showSoldOut: el backend conserva el valor guardado (se cambia desde Productos).
-  const payload: Omit<SiteSettings, "showSoldOut"> = {
+  // Sin showSoldOut ni showNewsletter: el backend conserva los valores guardados
+  // (se cambian desde Productos y Suscriptores).
+  const payload: Omit<SiteSettings, "showSoldOut" | "showNewsletter"> = {
     brandName: text(formData, "brandName"),
     tagline: text(formData, "tagline"),
     description: text(formData, "description"),
@@ -103,6 +104,13 @@ export async function saveSiteSettings(_prev: FormState, formData: FormData): Pr
 export async function setShowSoldOut(showSoldOut: boolean): Promise<void> {
   const site = await adminFetch<SiteSettings>("/site")
   await adminFetch<SiteSettings>("/site", { method: "PUT", body: JSON.stringify({ ...site, showSoldOut }) })
+  updateTag(CACHE_TAGS.site)
+  refresh()
+}
+
+export async function setShowNewsletter(showNewsletter: boolean): Promise<void> {
+  const site = await adminFetch<SiteSettings>("/site")
+  await adminFetch<SiteSettings>("/site", { method: "PUT", body: JSON.stringify({ ...site, showNewsletter }) })
   updateTag(CACHE_TAGS.site)
   refresh()
 }

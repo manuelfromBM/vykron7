@@ -252,3 +252,16 @@ def test_site_social_posts(client: TestClient, admin_headers: dict[str, str]) ->
         assert client.put("/api/site", json={**site, "socialPosts": bad}, headers=admin_headers).status_code == 422
     too_many = [f"https://www.instagram.com/p/post{i}/" for i in range(13)]
     assert client.put("/api/site", json={**site, "socialPosts": too_many}, headers=admin_headers).status_code == 422
+
+
+def test_site_show_newsletter(client: TestClient, admin_headers: dict[str, str]) -> None:
+    site = client.get("/api/site").json()
+    assert site["showNewsletter"] is True
+
+    assert client.put("/api/site", json={**site, "showNewsletter": False}, headers=admin_headers).status_code == 200
+    assert client.get("/api/site").json()["showNewsletter"] is False
+
+    # El formulario del sitio no manda el flag: se conserva el valor guardado.
+    without_flag = {key: value for key, value in site.items() if key != "showNewsletter"}
+    assert client.put("/api/site", json=without_flag, headers=admin_headers).status_code == 200
+    assert client.get("/api/site").json()["showNewsletter"] is False

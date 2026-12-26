@@ -40,7 +40,8 @@ export default async function Home() {
         <SocialFeed site={site} />
         <AboutBrand site={site} />
         <Faq faqs={faqs} />
-        <Newsletter welcomeDiscount={site.welcomeDiscount} />
+        {/* `!== false`: una caché guardada antes de existir el campo no lo trae. */}
+        {site.showNewsletter !== false && <Newsletter welcomeDiscount={site.welcomeDiscount} />}
       </main>
       <Footer site={site} />
       <div className="fixed bottom-5 right-5 z-50 flex flex-col items-center gap-3 sm:bottom-6 sm:right-6">
