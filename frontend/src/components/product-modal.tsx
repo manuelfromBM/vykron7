@@ -129,15 +129,7 @@ function ProductModalBody({
         <p className="text-xs text-muted-foreground">{product.materials}</p>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">
-            Talla{" "}
-            {/* La guía de tallas solo está en el home; el catálogo con carrito no la tiene. */}
-            {!onAddToCart && (
-              <a href="#guia-tallas" className="text-xs font-normal text-muted-foreground underline">
-                ver guía de tallas
-              </a>
-            )}
-          </p>
+          <p className="text-sm font-medium">Talla</p>
           <div className="flex flex-wrap gap-2">
             {product.sizes.map((s) => (
               <button

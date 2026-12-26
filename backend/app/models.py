@@ -76,6 +76,8 @@ class SiteSettings(Base):
     welcome_discount: Mapped[str] = mapped_column(String(100))
     # Si es False, el catálogo público oculta los productos sin stock en ninguna variante.
     show_sold_out: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Links de publicaciones de Instagram / TikTok que se incrustan en la sección de redes.
+    social_posts: Mapped[list[str]] = mapped_column(JSON, default=list)
 
 
 class Supplier(Base):

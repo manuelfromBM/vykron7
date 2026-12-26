@@ -224,3 +224,31 @@ def test_inactive_product_hidden_from_store(client: TestClient, admin_headers: d
     assert res.json()["active"] is True
     assert client.get(f"/api/products/{product_id}").status_code == 200
     assert "active" not in client.get(f"/api/products/{product_id}").json()
+
+
+def test_site_social_posts(client: TestClient, admin_headers: dict[str, str]) -> None:
+    site = client.get("/api/site").json()
+    assert site["socialPosts"] == []
+
+    posts = [
+        "https://www.instagram.com/p/ABC123xyz/?igsh=abc",
+        "https://instagram.com/vykron7/reels/DEF-456/",
+        "https://www.tiktok.com/@vykron7/video/7234567890123456789?is_from_webapp=1",
+    ]
+    res = client.put("/api/site", json={**site, "socialPosts": posts}, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["socialPosts"] == [
+        "https://www.instagram.com/p/ABC123xyz/",
+        "https://www.instagram.com/reel/DEF-456/",
+        "https://www.tiktok.com/@vykron7/video/7234567890123456789",
+    ]
+
+    # Sin socialPosts en el payload se conservan los guardados.
+    without_posts = {key: value for key, value in site.items() if key != "socialPosts"}
+    assert client.put("/api/site", json=without_posts, headers=admin_headers).status_code == 200
+    assert len(client.get("/api/site").json()["socialPosts"]) == 3
+
+    for bad in (["https://vm.tiktok.com/ZMabc/"], ["https://www.instagram.com/vykron7/"], ["https://example.com"]):
+        assert client.put("/api/site", json={**site, "socialPosts": bad}, headers=admin_headers).status_code == 422
+    too_many = [f"https://www.instagram.com/p/post{i}/" for i in range(13)]
+    assert client.put("/api/site", json={**site, "socialPosts": too_many}, headers=admin_headers).status_code == 422

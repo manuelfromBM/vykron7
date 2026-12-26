@@ -26,6 +26,18 @@ export function SiteForm({ site }: { site: SiteSettings }) {
         <TextField name="facebookUrl" label="Facebook" type="url" defaultValue={site.facebookUrl} required />
         <TextField name="tiktokUrl" label="TikTok" type="url" defaultValue={site.tiktokUrl} required />
       </fieldset>
+
+      <fieldset className="grid gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+        <legend className="sr-only">Publicaciones en la página</legend>
+        <TextAreaField
+          name="socialPosts"
+          label="Publicaciones para mostrar en la página"
+          defaultValue={(site.socialPosts ?? []).join("\n")}
+          rows={6}
+          placeholder={"https://www.instagram.com/reel/…\nhttps://www.tiktok.com/@vykron7/video/…"}
+          hint="Un link por línea (máximo 12), en el orden en que quieres mostrarlos. Sirven posts y reels de Instagram y videos de TikTok. En TikTok usa el link completo (con /video/), no el corto vm.tiktok.com."
+        />
+      </fieldset>
     </ActionForm>
   )
 }

@@ -5,7 +5,6 @@ import { SocialFloatButtons } from "@/components/social-float-buttons"
 import { Hero } from "@/components/sections/hero"
 import { Catalog } from "@/components/sections/catalog"
 import { HowToBuy } from "@/components/sections/how-to-buy"
-import { SizeGuide } from "@/components/sections/size-guide"
 import { ShippingPayments } from "@/components/sections/shipping-payments"
 import { Testimonials } from "@/components/sections/testimonials"
 import { CustomerRunway } from "@/components/sections/customer-runway"
@@ -35,7 +34,6 @@ export default async function Home() {
         <Hero site={site} products={catalogProducts} />
         <Catalog products={catalogProducts} brandName={site.brandName} whatsappNumber={site.whatsappNumber} />
         <HowToBuy />
-        <SizeGuide />
         <ShippingPayments />
         <CustomerRunway photos={customerPhotos} site={site} />
         <Testimonials testimonials={testimonials} />

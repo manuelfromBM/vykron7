@@ -45,7 +45,10 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "batch": "VARCHAR(100) NOT NULL DEFAULT ''",
         "active": "BOOLEAN NOT NULL DEFAULT TRUE",
     },
-    "site_settings": {"show_sold_out": "BOOLEAN NOT NULL DEFAULT TRUE"},
+    "site_settings": {
+        "show_sold_out": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "social_posts": "JSON NOT NULL DEFAULT '[]'",
+    },
     "orders": {
         "list_price": "INTEGER",
         "discount_reason": "TEXT NOT NULL DEFAULT ''",

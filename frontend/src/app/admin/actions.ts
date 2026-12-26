@@ -83,6 +83,10 @@ export async function saveSiteSettings(_prev: FormState, formData: FormData): Pr
     attentionHours: text(formData, "attentionHours"),
     location: text(formData, "location"),
     welcomeDiscount: text(formData, "welcomeDiscount"),
+    // Un link por línea; el backend valida y normaliza cada uno.
+    socialPosts: text(formData, "socialPosts")
+      .split(/\s+/)
+      .filter(Boolean),
   }
   try {
     await adminFetch<SiteSettings>("/site", { method: "PUT", body: JSON.stringify(payload) })

@@ -1,7 +1,8 @@
 from datetime import date, datetime
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, HttpUrl
 from pydantic.alias_generators import to_camel
 
 # Mismos valores que ProductCategory / ProductTag en frontend/src/lib/types.ts
@@ -136,6 +137,28 @@ class UploadSignature(CamelModel):
 # --- Configuración del sitio -------------------------------------------------
 
 
+_INSTAGRAM_POST = re.compile(r"^https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(p|reels?|tv)/([\w-]+)", re.IGNORECASE)
+_TIKTOK_VIDEO = re.compile(r"^https?://(?:www\.|m\.)?tiktok\.com/(@[\w.-]+)/(?:video|photo)/(\d+)", re.IGNORECASE)
+MAX_SOCIAL_POSTS = 12
+
+
+def _normalize_social_post(url: str) -> str:
+    """Acepta un post/reel de Instagram o un video de TikTok y lo deja en forma canónica (sin ?parámetros)."""
+    url = url.strip()
+    if match := _INSTAGRAM_POST.match(url):
+        kind = "reel" if match.group(1).lower().startswith("reel") else match.group(1).lower()
+        return f"https://www.instagram.com/{kind}/{match.group(2)}/"
+    if match := _TIKTOK_VIDEO.match(url):
+        return f"https://www.tiktok.com/{match.group(1)}/video/{match.group(2)}"
+    raise ValueError(
+        "Usa el link de una publicación de Instagram (instagram.com/p/… o /reel/…) "
+        "o de un video de TikTok (tiktok.com/@usuario/video/…)."
+    )
+
+
+SocialPostUrl = Annotated[str, AfterValidator(_normalize_social_post)]
+
+
 class SiteSettingsData(CamelModel):
     brand_name: str = Field(min_length=1, max_length=100)
     tagline: str = Field(min_length=1, max_length=200)
@@ -149,6 +172,7 @@ class SiteSettingsData(CamelModel):
     location: str = Field(max_length=200)
     welcome_discount: str = Field(max_length=100)
     show_sold_out: bool = True
+    social_posts: list[SocialPostUrl] = Field(default_factory=list, max_length=MAX_SOCIAL_POSTS)
 
 
 # --- Testimonios -------------------------------------------------------------

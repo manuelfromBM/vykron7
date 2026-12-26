@@ -12,14 +12,15 @@ export function OrderNavButton({ whatsappHref }: { whatsappHref: string }) {
     return (
       <Button onClick={() => setOrderPanelOpen(true)}>
         <ShoppingBag />
-        Ver pedido ({units})
+        <span className="hidden sm:inline">Ver pedido</span> ({units})
       </Button>
     )
   }
 
   return (
     <Button render={<a href={whatsappHref} target="_blank" rel="noopener noreferrer" />}>
-      Pedir por WhatsApp
+      <span className="sm:hidden">Pedir</span>
+      <span className="hidden sm:inline">Pedir por WhatsApp</span>
     </Button>
   )
 }
