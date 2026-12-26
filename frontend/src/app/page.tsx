@@ -32,7 +32,7 @@ export default async function Home() {
       <HomeVisitTracker />
       <SiteHeader site={site} />
       <main className="flex-1">
-        <Hero site={site} />
+        <Hero site={site} products={catalogProducts} />
         <Catalog products={catalogProducts} whatsappNumber={site.whatsappNumber} />
         <HowToBuy />
         <SizeGuide />
