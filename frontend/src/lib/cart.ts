@@ -93,3 +93,28 @@ export const cart = {
     write(EMPTY)
   },
 }
+
+// Panel del pedido: abierto/cerrado compartido, para que lo abra tanto la barra flotante como el botón del nav.
+let panelOpen = false
+const panelListeners = new Set<() => void>()
+
+function subscribePanel(listener: () => void) {
+  panelListeners.add(listener)
+  return () => {
+    panelListeners.delete(listener)
+  }
+}
+
+export function useOrderPanelOpen(): boolean {
+  return useSyncExternalStore(subscribePanel, () => panelOpen, () => false)
+}
+
+export function setOrderPanelOpen(open: boolean) {
+  panelOpen = open
+  panelListeners.forEach((listener) => listener())
+}
+
+/** Unidades totales del pedido (para el contador del nav). */
+export function useCartUnits(): number {
+  return useCart().reduce((sum, item) => sum + item.quantity, 0)
+}

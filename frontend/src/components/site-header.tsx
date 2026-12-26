@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
+import { OrderNavButton } from "@/components/catalog-only/order-nav-button"
 import { buildWhatsAppLink } from "@/lib/whatsapp"
 import type { SiteSettings } from "@/lib/types"
 
@@ -37,9 +37,7 @@ export function SiteHeader({ site }: { site: SiteSettings }) {
             </a>
           ))}
         </nav>
-        <Button render={<a href={href} target="_blank" rel="noopener noreferrer" />}>
-          Pedir por WhatsApp
-        </Button>
+        <OrderNavButton whatsappHref={href} />
       </div>
     </header>
   )

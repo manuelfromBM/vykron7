@@ -10,11 +10,21 @@ import {
 } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { ProductCarousel } from "@/components/product-carousel"
-import { ProductModal } from "@/components/product-modal"
+import { ProductModal, type AddToCartSelection } from "@/components/product-modal"
+import { OrderCart } from "@/components/catalog-only/order-cart"
+import { cart } from "@/lib/cart"
 import { categoryLabels, categoryOrder, priceRanges } from "@/lib/products"
 import type { Product } from "@/lib/types"
 
-export function Catalog({ products, whatsappNumber }: { products: Product[]; whatsappNumber: string }) {
+export function Catalog({
+  products,
+  brandName,
+  whatsappNumber,
+}: {
+  products: Product[]
+  brandName: string
+  whatsappNumber: string
+}) {
   const allSizes = useMemo(() => Array.from(new Set(products.flatMap((p) => p.sizes))).sort(), [products])
   const [size, setSize] = useState<string>("all")
   const [priceRangeId, setPriceRangeId] = useState<string>(priceRanges[0].id)
@@ -35,6 +45,11 @@ export function Catalog({ products, whatsappNumber }: { products: Product[]; wha
       }))
       .filter((group) => group.items.length > 0)
   }, [products, size, priceRange])
+
+  function addToCart({ product, size, color, available }: AddToCartSelection) {
+    cart.add({ productId: product.id, size, color, quantity: 1 }, available)
+    setSelectedProduct(null)
+  }
 
   const hasFilters = size !== "all" || priceRangeId !== priceRanges[0].id
 
@@ -113,7 +128,9 @@ export function Catalog({ products, whatsappNumber }: { products: Product[]; wha
         product={selectedProduct}
         whatsappNumber={whatsappNumber}
         onOpenChange={(open) => !open && setSelectedProduct(null)}
+        onAddToCart={addToCart}
       />
+      <OrderCart products={products} brandName={brandName} whatsappNumber={whatsappNumber} />
     </section>
   )
 }

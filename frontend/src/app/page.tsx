@@ -33,7 +33,7 @@ export default async function Home() {
       <SiteHeader site={site} />
       <main className="flex-1">
         <Hero site={site} products={catalogProducts} />
-        <Catalog products={catalogProducts} whatsappNumber={site.whatsappNumber} />
+        <Catalog products={catalogProducts} brandName={site.brandName} whatsappNumber={site.whatsappNumber} />
         <HowToBuy />
         <SizeGuide />
         <ShippingPayments />

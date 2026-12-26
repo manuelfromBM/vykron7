@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import Image from "next/image"
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react"
 import { trackWhatsAppClick } from "@/app/actions"
@@ -8,7 +7,7 @@ import { WhatsAppIcon } from "@/components/social-icons"
 import { NoImage } from "@/components/no-image"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { cart, useCart, type CartItem } from "@/lib/cart"
+import { cart, setOrderPanelOpen, useCart, useOrderPanelOpen, type CartItem } from "@/lib/cart"
 import { stockOf } from "@/lib/stock"
 import type { Product } from "@/lib/types"
 import { buildWhatsAppLink, formatPrice, orderMessage } from "@/lib/whatsapp"
@@ -31,7 +30,7 @@ export function OrderCart({
   whatsappNumber: string
 }) {
   const items = useCart()
-  const [open, setOpen] = useState(false)
+  const open = useOrderPanelOpen()
 
   // Se descartan líneas de productos que ya no están en el catálogo.
   const lines: Line[] = items.flatMap((item) => {
@@ -68,7 +67,7 @@ export function OrderCart({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setOrderPanelOpen(true)}
         className="fixed bottom-5 left-4 right-24 z-50 flex h-14 items-center justify-between gap-3 rounded-full bg-primary px-5 text-primary-foreground shadow-lg transition-transform active:scale-[0.98] sm:right-28 sm:left-auto sm:w-80 sm:bottom-6"
       >
         <span className="flex items-center gap-2 text-sm font-semibold">
@@ -78,7 +77,7 @@ export function OrderCart({
         <span className="text-sm font-bold tabular-nums">{formatPrice(total)}</span>
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open && lines.length > 0} onOpenChange={setOrderPanelOpen}>
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
           <DialogHeader className="border-b p-4 pr-12">
             <DialogTitle>Tu pedido</DialogTitle>
